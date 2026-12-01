@@ -49,6 +49,7 @@ refresh_requested() {
   # every press: the newest portfolio snapshot (write_agent_city.py: local files only, no broker calls; its output carries
   # values, so it is never logged), then Claude ping (Haiku) + usage and the Grok usage webhook (lib/pages-refresh.js, never
   # logs URL/key). No cooldown on this path; the server's POST /api/pages-refresh keeps its own hourly one.
+  # v1.1: pages-refresh.js skips the Claude ping (reading < 10 min old) and the Grok webhook (reading < 60 min old) when fresh.
   if python3 /workspace/david-stack/write_agent_city.py >/dev/null 2>&1; then log "pages-refresh: portfolio refreshed"
   else log "pages-refresh: portfolio refresh failed (keeping the last snapshot)"; fi
   node lib/pages-refresh.js --usage-only "$PWD" 2>&1 | while IFS= read -r l; do log "$l"; done
@@ -58,5 +59,8 @@ refresh_requested() {
 }
 
 write_receipt() { # the live site serves this as /published.json, so any bot can check its change went out
-  printf '{"main":"%s","built":"%s"}\n' "$(git rev-parse HEAD 2>/dev/null || echo none)" "$(date -Is)" > build/pages/published.json
+  # "version": VERSION in public/office2d/config.js (AGENTS.md, Versions), the same number shown beside the clock
+  local ver
+  ver=$(grep -oE "VERSION = '[0-9]+\.[0-9]+'" public/office2d/config.js 2>/dev/null | grep -oE "[0-9]+\.[0-9]+" | head -1)
+  printf '{"main":"%s","built":"%s","version":"%s"}\n' "$(git rev-parse HEAD 2>/dev/null || echo none)" "$(date -Is)" "${ver:-unknown}" > build/pages/published.json
 }

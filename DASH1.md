@@ -1,4 +1,6 @@
 # dash1 = Agent City (owner: bot14 Dashboards)
+
+> **Historical (describes v8/v9, November 2026). Do not follow it for current work.** Current rules: `AGENTS.md`; what is live: `CHANGELOG.md` and `/published.json` `"version"` (v1.1 from 2026-12-01).
 Read-only, zero-token live viewer of David's bots as workers in a painted cozy cyberpunk office. Full tech detail: README.md.
 
 ## Run

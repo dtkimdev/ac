@@ -43,7 +43,8 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          printf '{"main":"%s","built":"%s","by":"github"}\n' "$GITHUB_SHA" "$(TZ=Asia/Bangkok date -Is)" > build/pages/published.json
+          VER=$(grep -oE "VERSION = '[0-9]+\.[0-9]+'" public/office2d/config.js | grep -oE "[0-9]+\.[0-9]+" | head -1 || true)
+          printf '{"main":"%s","built":"%s","by":"github","version":"%s"}\n' "$GITHUB_SHA" "$(TZ=Asia/Bangkok date -Is)" "${VER:-unknown}" > build/pages/published.json
           cd build/pages
           git init -q -b gh-pages
           git add -A

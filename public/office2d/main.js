@@ -7,7 +7,7 @@ import { bkkHour, envAt, skyAt } from './time.js';
 import { renderUpdated, renderRoster, showCard, hideCard, cardOpen } from './ui.js';
 import { SW, SH, WW, WH, THEME_KINDS, drawScreen, drawWall } from './screens.js';
 import { makeFx, glowSprite, px, polyPath } from './fx.js';
-import { VIEW, BUBBLE, BOTS, behaviorOf, LOITER, CHAT, DOG_MOODS, DOG, WALK, PROPS, QUALITY, LITE, REFRESH, BOOKS, BANNER, COFFEE } from './config.js';
+import { VIEW, BUBBLE, BOTS, behaviorOf, LOITER, CHAT, DOG_MOODS, DOG, WALK, PROPS, QUALITY, LITE, REFRESH, BOOKS, BANNER, COFFEE, VERSION, RESETS } from './config.js';
 import { makeBanner } from './banner.js';
 
 const STATIC = !!window.AC_STATIC; // GitHub Pages build (bin/pages-build.sh): relative URLs, state.json polled instead of /api/*
@@ -471,7 +471,7 @@ function setupPagesRefresh() {
         method: 'POST', headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: REFRESH.ref }) });
       if (r.status === 401 || r.status === 403) { tip('Key refused — press ↻ to paste it again', 6000); try { localStorage.removeItem(KEY); } catch {} return; }
       if (r.status !== 204) { tip(`Refresh failed (${r.status})`); return; }
-      tip('Refresh requested… usually live in 1–2 minutes', 9000);
+      tip('Refresh requested… usually live in 2–4 minutes', 9000);
       for (const end = Date.now() + REFRESH.waitSeconds * 1000; Date.now() < end;) {
         await wait(15000);
         const now = await builtAt();
@@ -741,6 +741,10 @@ function drawClock(t) {
     // one letter, A or P (David, 2026-11-10), set off from the minutes by a small margin and sitting on the digits' baseline
     g.shadowBlur = 8; g.font = `800 ${Math.round(dh * 0.5)}px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
     g.fillStyle = on; g.fillText(pm ? 'P' : 'A', x - gap + margin + ampm / 2, y0 + dh);
+    // the version (config.js VERSION, e.g. 1.1), small, centred above the A / P in the clock's own glass (David, 2026-12-01)
+    g.shadowBlur = 5; g.font = `700 ${Math.round(dh * 0.22)}px ${SANS}`; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(255,196,122,.78)'; g.fillText(VERSION, x - gap + margin + ampm / 2, y0 + dh * 0.3);
+    g.textBaseline = 'alphabetic';
     g.shadowBlur = 0;
     const gl = g.createLinearGradient(ix, iy, ix + iw * 0.6, iy + ih); gl.addColorStop(0, 'rgba(255,255,255,.10)'); gl.addColorStop(0.45, 'rgba(255,255,255,0)'); // glass sheen
     g.fillStyle = gl; g.beginPath(); g.roundRect(ix, iy, iw, ih, 10); g.fill();
@@ -1545,11 +1549,21 @@ function warpMonitor(m, t, working, error) {
 // while the clock still knows the weekly cycle. Nothing here is estimated.
 const WEEK = 7 * 864e5, frac = v => Math.max(0, Math.min(1, v));
 function poolLeft(used, reset, now) { return used == null || !isFinite(used) || !reset || reset <= now ? null : frac(1 - used / 100); }
-function timeLeft(reset, span, now) { if (!reset || !(span > 0)) return null; const r = reset > now ? reset : reset + Math.ceil((now - reset + 1) / span) * span; return frac((r - now) / span); }
+// v1.1 (David, 2026-12-01): the time bar counts down to the fixed weekly reset (RESETS in config.js: Grok Thu 8:30 pm, Claude Fri 7:00 pm,
+// Bangkok) on this device's clock, never from data or a model. A usage reading counts only if it was taken after the last reset;
+// an older one shows '–' until a fresh reading arrives (the next ↻ or bot0's 3-hourly heartbeat).
+const BKK_MS = 7 * 3600e3; // Bangkok is UTC+7 all year
+function lastReset(r, now) { // epoch ms of the most recent reset at or before now
+  const b = new Date(now + BKK_MS); // Bangkok wall time, read with the UTC getters
+  let t = Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate(), r.hour, r.minute) - BKK_MS - ((b.getUTCDay() - r.day + 7) % 7) * 864e5;
+  if (t > now) t -= WEEK;
+  return t;
+}
 function wallBars(id, now) {
-  if (id === 'grok') { const u = S?.usage; return u?.available ? [poolLeft(u.used_pct, u.reset, now), timeLeft(u.reset, WEEK, now)] : [null, null]; }
-  const c = S?.claude_usage, r = c?.resets_at ? Date.parse(c.resets_at) : 0, s = c?.window_start ? r - Date.parse(c.window_start) : WEEK;
-  return c && c.source === 'ratelimit' ? [poolLeft(c.week_pct, r, now), timeLeft(r, s, now)] : [null, null];
+  const last = lastReset(RESETS[id === 'grok' ? 'grok' : 'claude'], now), next = last + WEEK, time = frac((next - now) / WEEK);
+  if (id === 'grok') { const u = S?.usage; return [u?.available && u.ts >= last ? poolLeft(u.used_pct, next, now) : null, time]; }
+  const c = S?.claude_usage, at = c?.ratelimit_ts ? Date.parse(c.ratelimit_ts) : 0;
+  return [c && c.source === 'ratelimit' && at >= last ? poolLeft(c.week_pct, next, now) : null, time];
 }
 function drawMonitor(m, t, redraw) {
   if (m.wall) {

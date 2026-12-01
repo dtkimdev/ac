@@ -1,5 +1,7 @@
 # Agent City — Claude Handoff (v11 / ?v=20)
 
+> **Historical (2026-11-06). Do not follow it for current work.** Current rules: `AGENTS.md`; what is live: `CHANGELOG.md` and `/published.json` `"version"` (v1.1 from 2026-12-01). Since this file was written, `dtkimdev/ac` main became the source repo every bot pushes to, and the v10 stage/promote flow was replaced by AGENTS.md "How a change goes live". "v11" below is an old art-pipeline round, not the version number.
+
 Handoff written 2026-11-06 (Bangkok), after Agent City v11 was finished and published 2026-11-06 15:51 Bangkok.
 
 ## 1. How to use this file

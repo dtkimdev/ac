@@ -3,8 +3,10 @@ name: refresh
 # David, 2026-11-12: the site wakes up and refreshes when he presses ↻, when he asks a bot, and after events that change it.
 # 1. Awake shared computer: its publisher sees this run within a minute (bin/pages-pull.sh, refresh_requested) and publishes
 #    fresh data. Nothing else is spent.
-# 2. Asleep: if gh-pages has not moved about 105 s after the press, ring the Agent City usage-refresh routine (same secrets as
+# 2. Asleep: if gh-pages has not moved 300 s after the press, ring the Agent City usage-refresh routine (same secrets as
 #    wake-on-push). That wakes the computer; its publisher then sees this run and publishes. One ring per press, only when needed.
+#    v1.1 (2026-12-01): the wait was 105 s, but an awake computer needs 2-4 min (next 60 s tick + refresh + push), so 12 of 13
+#    presses rang the routine for nothing and spent Grok credits. 300 s covers the awake path; a sleeping computer is rung 3 min later.
 # Neither the webhook URL nor the key is ever printed; GitHub also masks secrets in logs.
 on:
   workflow_dispatch:
@@ -16,7 +18,7 @@ concurrency:
 jobs:
   ring:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 7
     steps:
       - name: Wait for the publisher; wake the computer if it is asleep
         env:
@@ -27,7 +29,7 @@ jobs:
           HEADER: ${{ secrets.AC_USAGE_WEBHOOK_HEADER }}
         run: |
           start=$(date -u +%s)
-          for i in 1 2 3 4 5 6 7; do
+          for i in $(seq 1 20); do # 20 x 15 s = 300 s
             sleep 15
             t=$(gh api "repos/$REPO/commits/gh-pages" --jq '.commit.committer.date' 2>/dev/null || true)
             if [ -n "$t" ] && [ "$(date -u -d "$t" +%s)" -ge "$start" ]; then

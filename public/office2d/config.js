@@ -1,8 +1,19 @@
 // Agent City settings. Change behaviour, speed and items here; no drawing code needed. Recipes: AGENTS.md, "Common edits".
 // Art and positions live in the art pack: art/README.md (find anything: node bin/art-pack.js find <word>), positions in art/layout.json.
 
+// The live version (David, 2026-12-01). Shown as the bare number in small type inside the bookcase clock, above the A / P,
+// and in /published.json "version".
+// Every change that reaches the live site raises it and adds an entry at the top of CHANGELOG.md (rules: AGENTS.md, "Versions").
+export const VERSION = '1.1';
+
 // ↻ button on the live site: rings a GitHub workflow that the publisher watches (see main.js setupPagesRefresh).
-export const REFRESH = { repo: 'dtkimdev/ac', workflow: 'refresh.yml', ref: 'main', waitSeconds: 300 };
+// waitSeconds: how long the button watches /published.json (awake computer 2-4 min; asleep, the workflow wakes it after 5 min).
+export const REFRESH = { repo: 'dtkimdev/ac', workflow: 'refresh.yml', ref: 'main', waitSeconds: 540 };
+
+// Weekly usage resets, Bangkok time (UTC+7, no daylight saving), David 2026-12-01: Grok Thursday 8:30 pm, Claude Friday 7:00 pm.
+// The right-wall "time" bars count down to these on the viewer's own clock; no model or data file is asked for the time left.
+// day: 0 = Sunday … 6 = Saturday.
+export const RESETS = { grok: { day: 4, hour: 20, minute: 30 }, claude: { day: 5, hour: 19, minute: 0 } };
 
 // ---------- bots ----------
 export const BOTS = {

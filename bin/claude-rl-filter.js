@@ -39,13 +39,25 @@ function save(norm, source) {
 module.exports = { normalize, save, OUT };
 
 if (require.main === module) {
-  let buf = '', latest = null;
+  // v1.1: also leaves data/claude_ping_last.json = {ts, events, with_pct, status} (counts and the status word only, no %), so the
+  // publisher's log can say whether the ping came back with a reading (lib/pages-refresh.js).
+  let buf = '', latest = null, events = 0, withPct = 0, status = null;
   const take = line => {
     if (line.indexOf('rate_limit') < 0) return;
     try {
       const o = JSON.parse(line);
-      const n = normalize(o.rate_limit_info || (o.type === 'rate_limit_event' ? o : null));
-      if (n) latest = n;
+      const info = o.rate_limit_info || (o.type === 'rate_limit_event' ? o : null);
+      if (!info) return;
+      events++; if (typeof info.status === 'string') status = info.status;
+      const n = normalize(info);
+      if (n) { latest = n; withPct++; }
+    } catch {}
+  };
+  const summary = () => {
+    try {
+      const f = path.join(path.dirname(OUT), 'claude_ping_last.json');
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, JSON.stringify({ ts: new Date().toISOString(), events, with_pct: withPct, status }) + '\n');
     } catch {}
   };
   process.stdin.on('data', d => {
@@ -53,6 +65,6 @@ if (require.main === module) {
     buf += d; let i;
     while ((i = buf.indexOf('\n')) >= 0) { take(buf.slice(0, i)); buf = buf.slice(i + 1); }
   });
-  process.stdin.on('end', () => { if (buf) take(buf); if (latest) { try { save(latest, 'stream'); } catch {} } });
+  process.stdin.on('end', () => { if (buf) take(buf); if (latest) { try { save(latest, 'stream'); } catch {} } summary(); });
   process.stdout.on('error', () => {});
 }

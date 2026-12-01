@@ -45,10 +45,11 @@ const PICS = {
   portfolio(g, t, D, acc) { // $tonks: the live portfolio total, today's move and a sparkline of recent totals (real data only)
     const p = D.portfolio || {};
     if (!p.available) { title(g, 'PORTFOLIO', acc); text(g, '—', SW / 2, 74, 40, 700, DIM, 'center'); return; }
-    const up = p.day_change_pct >= 0, col = up ? OK : '#7fb4ff', k = Math.round(p.total / 1000);
-    title(g, 'PORTFOLIO', acc, 'today');
-    text(g, String(k), 12, 58, k > 999 ? 40 : 46, 800, INK); g.font = `800 ${k > 999 ? 40 : 46}px ${FONT}`; const kw = g.measureText(String(k)).width;
-    text(g, 'k', 14 + kw, 58, 18, 700, DIM);
+    // David, 2026-12-01: the total is shown in hundred-thousands with two decimals and no unit (206k -> 2.06, 500k -> 5.00)
+    const up = p.day_change_pct >= 0, col = up ? OK : '#7fb4ff', k = (p.total / 1e5).toFixed(2);
+    // v1.1: 'today' only while the snapshot is fresh; a stale one (lib/city.js: older than 30 min) names its Bangkok date instead, e.g. '11/28'
+    title(g, 'PORTFOLIO', acc, p.stale && p.ts ? new Date(p.ts).toLocaleDateString('en-US', { timeZone: 'Asia/Bangkok', month: 'numeric', day: 'numeric' }) : 'today');
+    text(g, k, 12, 58, k.length > 4 ? 40 : 46, 800, INK); // 10.00 and up (a million or more) one size smaller
     rr(g, SW - 74, 30, 64, 22, 11); g.fillStyle = rgba(up ? OK : '#7fb4ff', 0.16); g.fill();
     text(g, `${up ? '▲' : '▼'} ${Math.abs(p.day_change_pct).toFixed(1)}%`, SW - 42, 45, 12, 700, col, 'center');
     const h = (p.history || []).slice(-24);
