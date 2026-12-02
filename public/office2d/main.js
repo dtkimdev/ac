@@ -25,6 +25,9 @@ async function loadPack() {
 const q = new URLSearchParams(location.search);
 const DEMO = q.get('demo') === '1', EMBED = q.get('embed') === '1', NOTAGS = q.get('notags') === '1'; // notags: screenshot aid only
 if (EMBED) document.body.classList.add('embed');
+// round 13 preview switches: ?lounge=a|b|c|d and ?chairs=a|b|c (art/variants/). Without them nothing below is fetched or drawn
+const qv = (n, re) => { const v = (q.get(n) || '').toLowerCase(); return re.test(v) ? v : null; };
+const VARIANT = { lounge: qv('lounge', /^[a-d]$/), chairs: qv('chairs', /^[a-c]$/) };
 let seedN = (Date.now() & 0xffff) | 1;
 const rnd = () => ((seedN = Math.imul(seedN, 1664525) + 1013904223 >>> 0) / 4294967296);
 
@@ -58,11 +61,13 @@ const redGlow = glowSprite('255,70,50'), screenGlow = glowSprite('150,190,255');
 async function load() {
   await loadPack();
   L = await fetch(artUrl('layout.json'), { credentials: 'same-origin' }).then(r => r.json());
+  const vImgs = VARIANT.lounge || VARIANT.chairs ? await applyVariant() : null;
   const ships = L.airships.map(a => a.file), occ = L.occluders.map(o => o.mask);
   const [dusk, night, fgM, skyM, waterM, dogI, dog2I, legsI, tbI, thI, ncD, ncN, lapI, mugI, boatI, boatL, ...rest] = await Promise.all([img('plate-dusk.webp'), img('plate-night.webp'), img('fg-mask.png'), img('sky-mask.png'),
     img('water-mask.png'), img(L.corgi.file), img(L.corgi2), img(L.legs.file), img(L.turn.bodies), img(L.turn.heads), img('nochair-dusk.webp'), img('nochair-night.webp'), img(L.dash.laptop), img(L.dash.mug), img(L.boats.file), img(L.boats.lit),
     ...occ.map(m => img(m + '-mask.png')), ...ships.flatMap(f => [img(f + '-dusk.png'), img(f + '-night.png')]), ...L.sprites.map(s => img(s.file)), ...L.sprites.map(s => img(s.front))]);
-  plates = { dusk, night }; masks = { fg: fgM, sky: skyM };
+  if (vImgs) await vImgs.p;
+  plates = { dusk: withVariant(dusk, 'dusk'), night: withVariant(night, 'night') }; masks = { fg: fgM, sky: skyM };
   for (const n of FRONT()) { masks[n] = await img(n + '-mask.png'); over[n] = null; } // front plants: cut from the room picture, drawn over everyone
   occ.forEach((m, i) => { masks[m] = rest[i]; }); const r2 = rest.slice(occ.length);
   const shipImgs = ships.map((_, i) => ({ dusk: r2[i * 2], night: r2[i * 2 + 1] }));
@@ -99,6 +104,12 @@ async function load() {
   // a zone's back edge: the foot line of the desk row behind it (round 10: the sbp row at y 566 sat inside desk-fr's zone and took its key, 586,
   // so a walker there painted over that row's chairs, monitors and bots). At or behind that line a walker sorts by its own foot y.
   for (const z of zones) z.y0 = Math.max(-1e9, ...seats.filter(s => s.chair && s.feet[1] < z.key && s.x + (s.W || 0) * PW / 2 > z.x0 && s.x - (s.W || 0) * PW / 2 < z.x1).map(s => s.feet[1] + 4));
+  // a chair option: each seat's share of its chair-less rect (rects of neighbours overlap), split halfway between the two seats
+  if (VARIANT.chairs) for (const s of seats) if (s.nc) {
+    let x0 = s.nc[4], x1 = s.nc[4] + s.nc[2] / 2;
+    for (const o of seats) if (o !== s && o.nc && o.nc[5] < s.nc[5] + s.nc[3] / 2 && s.nc[5] < o.nc[5] + o.nc[3] / 2) { const m = (s.x + o.x) / 2; if (o.x < s.x) x0 = Math.max(x0, m); else if (o.x > s.x) x1 = Math.min(x1, m); }
+    s.ncX = [x0, x1];
+  }
   // right wall: slim monitors, behind everything that can walk (they hang far above the floor)
   for (const w of L.wall) { const Q = px(w.q), c = mk(WW, WH); monitors.push({ q: Q, desk: { id: 'wall', accent: '#7a78ff' }, idx: monitors.length, wall: w.id, c, g: c.getContext('2d'), cut: null, wc: null, wg: null, mask: null, bx: 0, by: 0, depth: 1, cx: (Q[0][0] + Q[2][0]) / 2, cy: (Q[0][1] + Q[2][1]) / 2, w: Q[1][0] - Q[0][0] }); }
   // Dashboards (bot14) has no desk: her seat is the blue bean bag
@@ -112,6 +123,58 @@ async function load() {
   buildStatic();
   D.loaded = true; maybeHi(); if (qual.lite) shrinkForLite();
   document.getElementById('loading').remove();
+}
+// a preview option: lounge-<v>.json goes over layout.json (its masks and occluders replace the bags' and the table's, the bags get new seats,
+// its lamp glows join the kitchen's), the chair option swaps the turning bodies. Returns the overlays still loading (full-size transparent
+// pictures). The lounge overlay becomes part of the plate itself (withVariant), so grade, day/night and lite treat it alike. The chair overlay
+// is laid on in paintBase's layer() for the room only: the chair-less pass under a turning bot leaves it out (see rebuildBase)
+// The lounge furniture stands in front of the back-left desk's chair legs, but the chair overlay and the chair-less patches (which still hold
+// the old bean bags' tops) were painted without it: vFront (the active lounge's bag/table masks) and vOld (the replaced ones) are cut from the
+// plate again over them (lngRedraw)
+let vOver = null, vChair = null, vFront = [], vOld = [], vOldM = {};
+async function applyVariant() {
+  const { lounge: lv, chairs: cv2 } = VARIANT, files = [];
+  vFront = L.occluders.map(o => o.mask).filter(m => /^(bag-|table$)/.test(m));
+  if (lv) {
+    const V2 = await fetch(artUrl(`lounge-${lv}.json`), { credentials: 'same-origin' }).then(r => r.json()), gone = new Set(V2.replaceOccluders || []);
+    Object.assign(L.masks, V2.masks);
+    L.occluders = [...L.occluders.filter(o => !gone.has(o.mask)), ...V2.occluders.map(o => ({ mask: o.mask, depth: o.depth }))];
+    for (const b of V2.bags || []) { const o = L.lounge.bags.find(x => x.id === b.id); if (o) Object.assign(o, { sit: b.sit, visit: b.visit, depth: b.depth, tilt: b.tilt }); } // node ids stay
+    L.lamps.push(...(V2.lamps || []));
+    files.push(`lng-${lv}-overlay-dusk.webp`, `lng-${lv}-overlay-night.webp`);
+    vOld = [...gone].filter(m => L.masks[m]); vFront = V2.occluders.map(o => o.mask);
+  }
+  if (cv2) { L.turn.bodies = `turn-bodies-chair-${cv2}.webp`; files.push(`chair-overlay-${cv2}-dusk.webp`, `chair-overlay-${cv2}-night.webp`); }
+  D.variant = { ...VARIANT };
+  return { p: Promise.all([...files, ...vOld.map(m => m + '-mask.png')].map(n => img(n))).then(a => { // still loading, beside the plates
+    if (lv) vOver = { dusk: a[0], night: a[1] };
+    if (cv2) vChair = { dusk: a[lv ? 2 : 0], night: a[lv ? 3 : 1] };
+    vOld.forEach((m, i) => { vOldM[m] = a[files.length + i]; });
+  }) };
+}
+// an option's plate, composed once at the plate's own size and kept: the room with the new chairs (nc false), or the chair-less pass with the
+// lounge furniture back in front (nc true). One picture, so the night layer's alpha fades it as a whole (layered draws would leak at 1 - n)
+const vPlate = new WeakMap();
+function composed(P2, im, tk, nc) {
+  let m = vPlate.get(P2); if (!m) vPlate.set(P2, m = {}); if (m[+nc]) return m[+nc];
+  const s = P2.width / PW, c = mk(P2.width, P2.height), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(P2, 0, 0); g.setTransform(s, 0, 0, s, 0, 0);
+  if (nc) { for (const st of seats) if (st.nc) { const [ax, ay, w, h, x, y] = st.nc; g.drawImage(im, ax, ay, w, h, x, y, w / 2, h / 2); } lngRedraw(g, P2, [...vOld, ...vFront]); }
+  else { g.drawImage(vChair[tk], 0, 0, PW, PH); lngRedraw(g, P2, vFront); }
+  return m[+nc] = c;
+}
+function lngRedraw(g, P2, names) { // the plate again, cut by each mask, at plate coordinates (g carries the transform and alpha)
+  const s = P2.width / PW;
+  for (const n of names) {
+    const [x0, y0, x1, y1] = L.masks[n], X = x0 * PW, Y = y0 * PH, W = (x1 - x0) * PW, H = (y1 - y0) * PH, c = mk(W * s, H * s), cg = c.getContext('2d');
+    cg.drawImage(P2, X * s, Y * s, W * s, H * s, 0, 0, c.width, c.height); cg.globalCompositeOperation = 'destination-in'; cg.drawImage(masks[n] || vOldM[n], 0, 0, c.width, c.height);
+    g.drawImage(c, X, Y, W, H); free(c);
+  }
+}
+function withVariant(im, key) { // the plate with the lounge option painted in, at the plate's own size (the overlay is decoded once and kept)
+  if (!vOver) return im;
+  const c = mk(im.width, im.height), g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+  g.drawImage(im, 0, 0); g.drawImage(vOver[key], 0, 0, c.width, c.height);
+  return c;
 }
 
 // ---------- static sprites built once: floor shadow, paper note ----------
@@ -135,7 +198,7 @@ function wantHi() { return cv.width > 2600 || cv.height > 1460; }
 function maybeHi() {
   if (!plates || plates.hi || hiLoading || !wantHi()) return;
   hiLoading = true;
-  Promise.all([img('plate-dusk-hi.webp'), img('plate-night-hi.webp')]).then(([d, n]) => { plates.hi = { dusk: d, night: n }; baseKey = ''; }).catch(() => {});
+  Promise.all([img('plate-dusk-hi.webp'), img('plate-night-hi.webp')]).then(([d, n]) => { plates.hi = { dusk: withVariant(d, 'dusk'), night: withVariant(n, 'night') }; baseKey = ''; }).catch(() => {});
 }
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -184,7 +247,7 @@ function paintBase(g, n, G, nc) { // the plate + grade + bloom pipeline; nc = al
   const PS = plates.hi && wantHi() ? plates.hi : plates; D.plates = PS === plates ? 'lo' : 'hi';
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#1c1622'; g.fillRect(0, 0, cv.width, cv.height);
   g.setTransform(k, 0, 0, k, offX, offY); g.imageSmoothingQuality = 'high';
-  const layer = (P2, im) => { g.drawImage(P2, 0, 0, PW, PH); const er = erasers[P2 === PS.night ? 'night' : 'dusk']; for (const e of er) g.drawImage(e.c, e.x, e.y, e.w, e.h); if (nc) for (const s of seats) if (s.nc) { const [ax, ay, w, h, x, y] = s.nc; g.drawImage(im, ax, ay, w, h, x, y, w / 2, h / 2); } };
+  const layer = (P2, im) => { const tk = P2 === PS.night ? 'night' : 'dusk', v = nc ? vOver : vChair; g.drawImage(v ? composed(P2, im, tk, nc) : P2, 0, 0, PW, PH); const er = erasers[tk]; for (const e of er) g.drawImage(e.c, e.x, e.y, e.w, e.h); if (nc && !v) for (const s of seats) if (s.nc) { const [ax, ay, w, h, x, y] = s.nc; g.drawImage(im, ax, ay, w, h, x, y, w / 2, h / 2); } };
   if (n < 1) layer(PS.dusk, nochair.dusk);
   if (n > 0) { g.globalAlpha = n; layer(PS.night, nochair.night); g.globalAlpha = 1; }
   // grade: warm/cool wash; midday cools and lifts the golden-hour plate
@@ -221,7 +284,14 @@ function rebuildBase(h) {
   const nb = mk(cv.width, cv.height); paintBase(nb.getContext('2d'), n, G, true);
   for (const s of seats) if (s.nc) {
     const [ax, ay, w, h2, x, y] = s.nc, X = offX + x * k, Y = offY + y * k, W = w / 2 * k, H = h2 / 2 * k, bx = Math.floor(X), by = Math.floor(Y), c = mk(W + 2, H + 2), g = c.getContext('2d');
-    g.drawImage(nb, -bx, -by); g.globalCompositeOperation = 'destination-in'; g.drawImage(nochair.dusk, ax, ay, w, h2, X - bx, Y - by, W, H);
+    g.drawImage(nb, -bx, -by); g.globalCompositeOperation = 'destination-in';
+    if (vChair) { // a chair option: the patch must also hide the new chair where it is wider or taller than the old one (only this seat's share of the rect)
+      const m = mk(c.width, c.height), mg = m.getContext('2d'), [x0, x1] = s.ncX, S = vChair.dusk.width / PW;
+      mg.drawImage(nochair.dusk, ax, ay, w, h2, X - bx, Y - by, W, H);
+      mg.beginPath(); mg.rect(offX + x0 * k - bx, Y - by, (x1 - x0) * k, H); mg.clip();
+      mg.drawImage(vChair.dusk, x * S, y * S, w / 2 * S, h2 / 2 * S, X - bx, Y - by, W, H);
+      g.drawImage(m, 0, 0); free(m);
+    } else g.drawImage(nochair.dusk, ax, ay, w, h2, X - bx, Y - by, W, H);
     s.ncP = { c, x: bx, y: by };
   }
   free(nb); // a full-screen scratch canvas
@@ -1184,7 +1254,7 @@ let dog = null, dogs = [], zSpr = null; // `dog` is the one being stepped; outsi
 // Round 6 (David, 2026-11-19): two dog beds under the lounge table (layout lounge.beds, drawn into the room picture). Some naps (DOG.bedNap)
 // are taken there, curled up; a dog on its bed sorts just behind the table, so the table's legs and top stand in front of it.
 let beds = [];
-const bedKey = () => (occluders.find(o => o.mask === 'table')?.depth ?? 652) - 0.5;
+const bedKey = () => (occluders.find(o => o.mask === 'table' || /^lng-[a-d]-table$/.test(o.mask))?.depth ?? 652) - 0.5; // lng-*: a lounge option's table
 function newDog(start, im) {
   const N = nav, adj = dogAdj();
   return { im, N, adj, fr: L.corgi.frames, x: N[start][0], y: N[start][1], node: start, path: [], mood: 'nap', pose: DEMO ? 'sit' : 'sleep', t: DEMO ? 1.5 : 5 + rnd() * 6, face: 1, fs: 1, ph: 0, v: 0, pace: 1, seq: [], by: null, zoom: 0 };
@@ -1918,7 +1988,7 @@ function setQuality(lv, now) {
 // back from lite to the full picture (a computer that had only been paused): the full-size room pictures and pose sheets come back
 function unshrink() {
   Promise.all([img('plate-dusk.webp'), img('plate-night.webp'), img(L.turn.bodies), img(L.turn.heads)])
-    .then(([d, n, b, h]) => { if (qual.lite) return; plates = { dusk: d, night: n }; turnB = b; turnH = h; ATL = 1; baseKey = ''; hiLoading = false; maybeHi(); }).catch(() => {});
+    .then(([d, n, b, h]) => { if (qual.lite) return; plates = { dusk: withVariant(d, 'dusk'), night: withVariant(n, 'night') }; turnB = b; turnH = h; ATL = 1; baseKey = ''; hiLoading = false; maybeHi(); }).catch(() => {});
 }
 // lite draws at most 1280 wide, so the 2560-wide room pictures and the pose sheets only cost memory at full size there.
 // Shrinks them once (about 42 MB less on a TV); the originals are released. A TV stays in lite; a computer that only fell into lite

@@ -293,6 +293,56 @@ Pictures placed on the room floor by config.js PROPS (x, y, w, h in plate pixels
 | `plant-d-small.png` | Plant layout D (?plants=d), small cartoon monstera, terracotta pot, left front cluster (round 12) |  |
 | `plant-d-small-flip.png` | Plant layout D (?plants=d), small cartoon monstera, terracotta pot, right front cluster (round 12) |  |
 
+### variants/ — Preview options (lounge and chairs)
+
+Round 13 options, shown only with ?lounge=a|b|c|d or ?chairs=a|b|c (VARIANT in main.js). The overlays are full-size (3840 x 2160) transparent pictures laid onto the room picture before grading, so they follow dusk, night and the grade like the plate. lounge-<v>.json adds masks, occluders, bag seats and lamp glows to layout.json. Without a switch none of these files is fetched.
+
+**To change:** Built outside the pack (round 13 work). Replace a file with one of the same size and name; overlays must line up with the plates pixel for pixel.
+
+| file | what it is | size |
+|---|---|---|
+| `lng-a-overlay-dusk.webp` | Lounge option a (dusk): new rug, bean bags, table, dog beds and extras over the room picture (?lounge=a) | 3840×2160 |
+| `lng-a-overlay-night.webp` | Lounge option a (night): new rug, bean bags, table, dog beds and extras over the room picture (?lounge=a) | 3840×2160 |
+| `lng-a-bag-b-mask.png` | Lounge option a: cut-out of the blue bean bag (occluder) | 284×245 |
+| `lng-a-bag-m-mask.png` | Lounge option a: cut-out of the mustard bean bag (occluder) | 300×259 |
+| `lng-a-bag-r-mask.png` | Lounge option a: cut-out of the red bean bag (occluder) | 300×258 |
+| `lng-a-lamp-mask.png` | Lounge option a: cut-out of the floor lamp (occluder) | 192×371 |
+| `lng-a-table-mask.png` | Lounge option a: cut-out of the lounge table (occluder) | 224×171 |
+| `lounge-a.json` | Lounge option a: masks, occluder depths, bag seats and extra lamp glows, laid over layout.json |  |
+| `lng-b-overlay-dusk.webp` | Lounge option b (dusk): new rug, bean bags, table, dog beds and extras over the room picture (?lounge=b) | 3840×2160 |
+| `lng-b-overlay-night.webp` | Lounge option b (night): new rug, bean bags, table, dog beds and extras over the room picture (?lounge=b) | 3840×2160 |
+| `lng-b-bag-b-mask.png` | Lounge option b: cut-out of the blue bean bag (occluder) | 200×151 |
+| `lng-b-bag-m-mask.png` | Lounge option b: cut-out of the mustard bean bag (occluder) | 224×169 |
+| `lng-b-bag-r-mask.png` | Lounge option b: cut-out of the red bean bag (occluder) | 248×191 |
+| `lng-b-table-mask.png` | Lounge option b: cut-out of the lounge table (occluder) | 184×209 |
+| `lounge-b.json` | Lounge option b: masks, occluder depths, bag seats and extra lamp glows, laid over layout.json |  |
+| `lng-c-overlay-dusk.webp` | Lounge option c (dusk): new rug, bean bags, table, dog beds and extras over the room picture (?lounge=c) | 3840×2160 |
+| `lng-c-overlay-night.webp` | Lounge option c (night): new rug, bean bags, table, dog beds and extras over the room picture (?lounge=c) | 3840×2160 |
+| `lng-c-bag-b-mask.png` | Lounge option c: cut-out of the blue bean bag (occluder) | 280×207 |
+| `lng-c-bag-m-mask.png` | Lounge option c: cut-out of the mustard bean bag (occluder) | 304×225 |
+| `lng-c-bag-r-mask.png` | Lounge option c: cut-out of the red bean bag (occluder) | 304×221 |
+| `lng-c-lamp-mask.png` | Lounge option c: cut-out of the floor lamp (occluder) | 132×429 |
+| `lng-c-side-mask.png` | Lounge option c: cut-out of the side table (occluder) | 88×146 |
+| `lng-c-table-mask.png` | Lounge option c: cut-out of the lounge table (occluder) | 300×159 |
+| `lounge-c.json` | Lounge option c: masks, occluder depths, bag seats and extra lamp glows, laid over layout.json |  |
+| `lng-d-overlay-dusk.webp` | Lounge option d (dusk): new rug, bean bags, table, dog beds and extras over the room picture (?lounge=d) | 3840×2160 |
+| `lng-d-overlay-night.webp` | Lounge option d (night): new rug, bean bags, table, dog beds and extras over the room picture (?lounge=d) | 3840×2160 |
+| `lng-d-bag-b-mask.png` | Lounge option d: cut-out of the blue bean bag (occluder) | 252×263 |
+| `lng-d-bag-m-mask.png` | Lounge option d: cut-out of the mustard bean bag (occluder) | 292×305 |
+| `lng-d-bag-r-mask.png` | Lounge option d: cut-out of the red bean bag (occluder) | 300×305 |
+| `lng-d-plant-mask.png` | Lounge option d: cut-out of the plant (occluder) | 172×169 |
+| `lng-d-table-mask.png` | Lounge option d: cut-out of the lounge table (occluder) | 184×201 |
+| `lounge-d.json` | Lounge option d: masks, occluder depths, bag seats and extra lamp glows, laid over layout.json |  |
+| `chair-overlay-a-dusk.webp` | Chair option a (dusk): every empty desk chair repainted over the room picture (?chairs=a) | 3840×2160 |
+| `chair-overlay-a-night.webp` | Chair option a (night): every empty desk chair repainted over the room picture (?chairs=a) | 3840×2160 |
+| `turn-bodies-chair-a.webp` | Chair option a: turning poses, bodies, with the new chair (same grid as turn-bodies.webp) | 1140×4522 |
+| `chair-overlay-b-dusk.webp` | Chair option b (dusk): every empty desk chair repainted over the room picture (?chairs=b) | 3840×2160 |
+| `chair-overlay-b-night.webp` | Chair option b (night): every empty desk chair repainted over the room picture (?chairs=b) | 3840×2160 |
+| `turn-bodies-chair-b.webp` | Chair option b: turning poses, bodies, with the new chair (same grid as turn-bodies.webp) | 1140×4522 |
+| `chair-overlay-c-dusk.webp` | Chair option c (dusk): every empty desk chair repainted over the room picture (?chairs=c) | 3840×2160 |
+| `chair-overlay-c-night.webp` | Chair option c (night): every empty desk chair repainted over the room picture (?chairs=c) | 3840×2160 |
+| `turn-bodies-chair-c.webp` | Chair option c: turning poses, bodies, with the new chair (same grid as turn-bodies.webp) | 1140×4522 |
+
 ### Drawn in code (no picture file)
 
 Find the function named in the "code" column (search for it); "tune" is a setting you can change without touching drawing code.

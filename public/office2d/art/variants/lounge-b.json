@@ -1,0 +1,105 @@
+{
+ "variant": "b",
+ "masks": {
+  "lng-b-bag-r": [
+   0.0703,
+   0.7898,
+   0.1672,
+   0.9222
+  ],
+  "lng-b-bag-b": [
+   0.1734,
+   0.7546,
+   0.2516,
+   0.8597
+  ],
+  "lng-b-bag-m": [
+   0.275,
+   0.7606,
+   0.3625,
+   0.8778
+  ],
+  "lng-b-table": [
+   0.2109,
+   0.8134,
+   0.2828,
+   0.9583
+  ]
+ },
+ "occluders": [
+  {
+   "mask": "lng-b-bag-r",
+   "depth": 0.9014
+  },
+  {
+   "mask": "lng-b-bag-b",
+   "depth": 0.8389
+  },
+  {
+   "mask": "lng-b-bag-m",
+   "depth": 0.8569
+  },
+  {
+   "mask": "lng-b-table",
+   "depth": 0.9083
+  }
+ ],
+ "bags": [
+  {
+   "id": "bag-r",
+   "sit": [
+    0.1187,
+    0.8825
+   ],
+   "visit": [
+    0.1375,
+    0.9319
+   ],
+   "node": 19,
+   "depth": 0.9014,
+   "tilt": 0
+  },
+  {
+   "id": "bag-b",
+   "sit": [
+    0.2125,
+    0.8282
+   ],
+   "visit": [
+    0.1875,
+    0.8847
+   ],
+   "node": 20,
+   "depth": 0.8389,
+   "tilt": 0
+  },
+  {
+   "id": "bag-m",
+   "sit": [
+    0.3187,
+    0.8426
+   ],
+   "visit": [
+    0.3141,
+    0.8972
+   ],
+   "node": 21,
+   "depth": 0.8569,
+   "tilt": 0
+  }
+ ],
+ "lamps": [
+  {
+   "x": 0.2555,
+   "y": 0.8425,
+   "r": 0.04
+  }
+ ],
+ "replaceOccluders": [
+  "bag-r",
+  "bag-b",
+  "bag-m",
+  "table"
+ ],
+ "note": "round 13 lounge option b: overlays drawn over the plate before grading; occluder masks replace the default bag/table ones"
+}
