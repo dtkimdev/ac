@@ -53,6 +53,7 @@ pack.stamp(ART_OUT);
 for (const p of Object.keys(pack.files(pack.load()))) cpFile(path.join(ART_OUT, p), path.join(OUT, 'office2d', 'assets', path.basename(p)));
 // the art gallery (public/gallery), served at /gallery/ in the preview as on the live site
 if (fs.existsSync(path.join(SRC, 'gallery'))) cpDir(path.join(SRC, 'gallery'), path.join(OUT, 'gallery'));
+if (fs.existsSync(path.join(SRC, 'bears-logos'))) cpDir(path.join(SRC, 'bears-logos'), path.join(OUT, 'bears-logos'));
 cpFile(SNAP, path.join(OUT, 'state.json'));
 // the Bears banner's data, as the publish writes it (bin/bears.js; needs the internet, and the banner just stays away without it)
 try { require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'bin', 'bears.js'), path.join(OUT, 'bears.json')], { stdio: 'inherit', timeout: 30000 }); } catch {}

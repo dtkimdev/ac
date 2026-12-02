@@ -4,7 +4,7 @@
 // The live version (David, 2026-12-01). Shown as the bare number in small type inside the bookcase clock, above the A / P,
 // and in /published.json "version".
 // Every change that reaches the live site raises it and adds an entry at the top of CHANGELOG.md (rules: AGENTS.md, "Versions").
-export const VERSION = '1.2';
+export const VERSION = '1.1';
 
 // ↻ button on the live site: rings a GitHub workflow that the publisher watches (see main.js setupPagesRefresh).
 // waitSeconds: how long the button watches /published.json (awake computer 2-4 min; asleep, the workflow wakes it after 5 min).
@@ -113,8 +113,8 @@ export const BOOKS = {
 // depth is the floor line: things lower on screen (bigger y) draw in front. Use the item's bottom edge, y + h, unless it should sit behind something.
 // Example: { file: 'plant-new.png', x: 600, y: 560, w: 60, h: 90, depth: 650 },
 // Plant layouts (round 12): 'current' is the round 11 pair; a, b, c are earlier compact options; d is a 3-plant monstera
-// cluster in each front corner. PLANTS picks the default; ?plants=a|b|c|d|current overrides it in the address bar.
-export const PLANTS = 'current';
+// cluster in each front corner (the default). PLANTS picks the default; ?plants=a|b|c|d|current overrides it in the address bar.
+export const PLANTS = 'd';
 export const PLANT_SETS = {
   current: [
     { file: 'plant-front-left.png', x: 86, y: 576, w: 70, h: 140, depth: 716 }, // front-left floor, left of the red bean bag (round 11)
@@ -139,9 +139,9 @@ export const PLANT_SETS = {
     { file: 'plant-d-small.png', x: 14, y: 644, w: 62, h: 76, depth: 711 },
     // right cluster: ~18% larger, dimmed to the dark floor, arranged around the lofi button
     // (keep-out about x>=1190, y>=687 in plate px). Leaves may arch above the chip, never over it.
-    { file: 'plant-d-tall-flip.png', x: 1078, y: 568, w: 100, h: 142, depth: 693 },
-    { file: 'plant-d-lean-flip.png', x: 1130, y: 588, w: 90, h: 126, depth: 699 },
-    { file: 'plant-d-small-flip.png', x: 1150, y: 647, w: 58, h: 71, depth: 710 },
+    { file: 'plant-d-tall-flip.png', x: 1098, y: 568, w: 100, h: 142, depth: 693 },
+    { file: 'plant-d-lean-flip.png', x: 1150, y: 588, w: 90, h: 126, depth: 699 },
+    { file: 'plant-d-small-flip.png', x: 1158, y: 647, w: 58, h: 71, depth: 710 },
   ],
 };
 const plantsQ = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('plants') : null;

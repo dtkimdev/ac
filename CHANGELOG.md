@@ -3,12 +3,13 @@
 What is live, newest first. Rules (when to raise the number, this exact entry shape): `AGENTS.md`, "Versions".
 The live number is `VERSION` in `public/office2d/config.js`; `/published.json` shows it as `"version"`.
 
-## v1.2 · 2026-12-02 · 14. Dashboards
-- What: the version number in the bookcase clock is bigger and bolder (800 weight, about a third of the digit height), shifted right of the minutes so the whole number sits inside the glass and clear of the last digit and the A / P.
+## v1.1 · 2026-12-02 · 14. Dashboards
+- What: the version number in the bookcase clock is bigger and bolder (800 weight, about a third of the digit height), shifted right of the minutes so the whole number sits inside the glass and clear of the last digit and the A / P. The live number stays 1.1.
 - What: the city is fully night at 19:00: dusk starts at 17:00 (night 50% at 18:00), golden hour ends by 19:00, and the live sky has evening steps at 17, 18 and 19 that fade in over the 10 minutes before each hour, so 19:00 on the real clock is dark.
-- What: switchable plant layouts A / B / C / D (`?plants=a|b|c|d`, or `PLANTS` in config.js); the default stays the current round 11 pair. D is a cluster of three cartoon monsteras in terracotta pots in each front corner, dimmed to the foreground light, with the right-hand group arranged around the lofi button.
-- Files: public/office2d/time.js, public/office2d/main.js, public/office2d/config.js, public/office2d/art/pack.json, public/office2d/art/README.md, public/office2d/art/props/plant-{a,b,c}-{left,right}.png, public/office2d/art/props/plant-d-{tall,lean,small}{,-flip}.png, CHANGELOG.md
-- Checks: node --check main.js, config.js, time.js PASS; nightMix(17)=0, (18)=0.5, (18.5)=0.84, (19)=1, (19.5)=1 PASS; art-pack check PASS (81 files); browser previews in /workspace/tmp/round12/ (clock, plants A/B/C/D, 18:00–19:30 nightfall)
+- What: the default foreground plants are a cluster of three cartoon monsteras in terracotta pots in each front corner (`?plants=d`), dimmed to the room light, with the right-hand group arranged around the lofi button. A / B / C and the old round 11 pair stay available with `?plants=`.
+- What: the kitchen Bears board no longer says "vs"; the opponent logo stays the same size, the date and kickoff time are 30% larger, and the writing is drawn at 6× plate resolution in 1-pixel strips so it stays sharp on the slanted wall.
+- Files: public/office2d/time.js, public/office2d/main.js, public/office2d/banner.js, public/office2d/config.js, public/office2d/art/pack.json, public/office2d/art/README.md, public/office2d/art/props/plant-{a,b,c}-{left,right}.png, public/office2d/art/props/plant-d-{tall,lean,small}{,-flip}.png, public/bears-logos/jax.png, bin/bears.js, bin/pages-build.sh, portable/rebuild.js, CHANGELOG.md
+- Checks: node --check main.js, config.js, time.js, banner.js PASS; nightMix(17)=0, (18)=0.5, (18.5)=0.84, (19)=1, (19.5)=1 PASS; art-pack check PASS (81 files); browser previews in /workspace/tmp/round12/final-*.png
 
 ## v1.1 · 2026-12-01 · Claude (DPro)
 - What: ↻ no longer rings the Grok usage routine on presses where the shared computer is awake (the workflow waits 300 s, was 105 s).

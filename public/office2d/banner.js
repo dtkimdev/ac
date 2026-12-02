@@ -1,5 +1,5 @@
 // The Bears board (David, 2026-11-20): the Chicago Bears' next game, written on the kitchen's menu board on the slanted left wall:
-// vs / @ and the opponent's logo (big, no name, no Bears logo), the date and the kickoff time (Bangkok time, the office's clock). Only
+// the opponent's logo (big, no name, no Bears logo), the date and the kickoff time (Bangkok time, the office's clock). Only
 // what reads from across the room. In the off season: next season's week 1 game, or "WEEK 1 / 2027 · TBA" until the NFL releases the
 // schedule. The data is bears.json, written by bin/bears.js on every publish (so the ↻ button, a Grok refresh and every push bring a
 // fresh schedule); the page re-reads it every few minutes and after ↻. Four hours after a kickoff it moves on to the next game by itself.
@@ -30,8 +30,21 @@ export function makeBanner(cfg, sans) {
   const logos = {};
   const logoOf = url => {
     if (!url) return null;
-    if (!logos[url]) { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { ver++; changed = true; }; im.onerror = () => { im.bad = true; }; im.src = url; logos[url] = im; }
-    const im = logos[url]; return im.complete && im.naturalWidth && !im.bad ? im : null;
+    const id = (String(url).match(/\/([a-z0-9]+)\.(?:png|svg|webp)/i) || [])[1];
+    const srcs = id ? ['bears-logos/' + id.toLowerCase() + '.png', url] : [url];
+    const key = srcs[0];
+    if (!logos[key]) {
+      const im = new Image();
+      im._i = 0;
+      im.onload = () => { ver++; changed = true; };
+      im.onerror = () => {
+        if (im._i < srcs.length - 1) { im._i++; im.crossOrigin = 'anonymous'; im.src = srcs[im._i]; }
+        else im.bad = true;
+      };
+      im.src = srcs[0];
+      logos[key] = im;
+    }
+    const im = logos[key]; return im.complete && im.naturalWidth && !im.bad ? im : null;
   };
   // a logo shrunk in halves to the size it is drawn at (one big jump down from 500 px looks blocky in canvas)
   const small = (im, px) => { px = Math.max(8, Math.round(px)); const k = 'c' + px; if (im[k]) return im[k]; let c = im, w = im.naturalWidth || im.width; while (w / 2 >= px) { const n = document.createElement('canvas'); n.width = n.height = Math.round(w / 2); const g = n.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, n.width, n.height); c = n; w = n.width; } return (im[k] = c); };
@@ -57,8 +70,8 @@ export function makeBanner(cfg, sans) {
     return { ...base, date: dayDate(bkk), time: hm(bkk) };
   }
 
-  // front-on, in board px from the face's top-left, at F bitmap px per board px. Two columns: left, vs / @ and the opponent's logo;
-  // right, the date over the kickoff time; a chalk line between them. Off season: the two lines across the whole board.
+  // front-on, in board px from the face's top-left, at F bitmap px per board px. Two columns: left, the opponent's logo;
+  // right, the date over the kickoff time (30% larger than the first layout); a chalk line between them. Off season: the two lines across the whole board.
   function paint(T, F) {
     const w = B.w, h = B.h, m = 3; // m: margin inside the frame
     if (!bmp) bmp = document.createElement('canvas');
@@ -75,17 +88,20 @@ export function makeBanner(cfg, sans) {
       say(T.mid, w / 2, h / 2 + 13, 11, '#fbf8f2', w - m * 2);
       return;
     }
-    const lg = h - 2 * m - 4, ly = (h - lg) / 2; // the opponent's logo: nearly the board's full height
-    g.font = font(6, 700); const vw = g.measureText(T.vs).width / F, lx = m + vw + 1.5;
-    g.fillStyle = 'rgba(240,236,224,.8)'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(T.vs, m * F, (h / 2 + 2) * F);
+    const lg = h - 2 * m - 4, ly = (h - lg) / 2; // the opponent's logo: nearly the board's full height, same size as before
+    const lx = m; // no "vs" / "@": the logo sits at the left margin, and the date/time column gets the space
     const OL = logoOf(T.opp.logo);
-    if (OL) { g.imageSmoothingQuality = 'high'; g.drawImage(small(OL, lg * F), lx * F, ly * F, lg * F, lg * F); }
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    if (OL) g.drawImage(small(OL, lg * F), lx * F, ly * F, lg * F, lg * F);
     else say(T.opp.abbr || '', lx + lg / 2, h / 2 + 5, lg * 0.45, ORANGE, lg);
     const split = lx + lg + 2;
     g.fillStyle = 'rgba(240,236,224,.28)'; g.fillRect(split * F, (m + 4) * F, 0.6 * F, (h - 2 * m - 8) * F); // the chalk line
     const rx = split + 2, rw = w - m - rx, rc = rx + rw / 2;
-    say(T.date, rc, h / 2 - 2.5, 10, CHALK, rw);
-    say(T.time, rc, h / 2 + 13, 16, T.on ? ORANGE : '#fbf8f2', rw);
+    // date and time 30% larger; stacked in the right column so they don't collide
+    const datePx = 13, timePx = 20.8, gap = 3.5;
+    const block = datePx + gap + timePx, y0 = (h - block) / 2;
+    say(T.date, rc, y0 + datePx, datePx, CHALK, rw);
+    say(T.time, rc, y0 + datePx + gap + timePx, timePx, T.on ? ORANGE : '#fbf8f2', rw);
   }
   // lay the front-on writing onto the wall, at the screen's pixels: each strip (about 2 screen px wide) keeps its own scale towards the
   // vanishing point, like the board itself. v: { k, ox, oy } = canvas px per plate px and the plate's offset on the canvas
@@ -94,8 +110,8 @@ export function makeBanner(cfg, sans) {
     const W = Math.ceil(v.ox + bx1 * v.k) - X0 + 2, H = Math.ceil(v.oy + by1 * v.k) - Y0 + 2;
     if (!out) { out = document.createElement('canvas'); shade = document.createElement('canvas'); }
     out.width = shade.width = W; out.height = shade.height = H;
-    const g = out.getContext('2d'), n = Math.max(8, Math.ceil((bx1 - bx0) * v.k / 2)), sw = B.w / n;
-    g.imageSmoothingQuality = 'high';
+    const g = out.getContext('2d'), n = Math.max(24, Math.ceil((bx1 - bx0) * v.k)), sw = B.w / n; // ~1 screen-px strips, crisper than 2 px
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     for (let i = 0; i < n; i++) {
       const xa = B.x + i * sw, xb = xa + sw, [Xa] = toWall(xa, 0), [Xb] = toWall(xb, 0), sm = s(xa + sw / 2), top = wv ? wv.vy + (B.y - wv.vy) * sm : B.y;
       const dx = v.ox + Xa * v.k - X0, dw = (Xb - Xa) * v.k, dy = v.oy + top * v.k - Y0, dh = B.h * sm * v.k;
@@ -122,7 +138,7 @@ export function makeBanner(cfg, sans) {
       this.tick(now);
       if (!this.T) return;
       const pk = key + ver + '|' + v.k.toFixed(4) + '|' + v.ox.toFixed(2) + '|' + v.oy.toFixed(2);
-      if (!out || this.painted !== pk) { const F = v.k * 2; paint(this.T, F); warp(v, F); this.painted = pk; }
+      if (!out || this.painted !== pk) { const F = Math.max(6, v.k * 6); paint(this.T, F); warp(v, F); this.painted = pk; }
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(out, dev.x, dev.y);
       if (night > 0) { ctx.globalAlpha = 0.25 * night; ctx.drawImage(shade, dev.x, dev.y); }
