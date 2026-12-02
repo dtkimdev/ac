@@ -133,14 +133,15 @@ export const PLANT_SETS = {
     { file: 'plant-c-right.png', x: 1128, y: 622, w: 110, h: 94, depth: 716 },
   ],
   d: [
-    // left cluster: tall back-left, lean back-right, small offset in front; stay left of the husky
-    { file: 'plant-d-tall.png', x: 4, y: 590, w: 84, h: 107, depth: 697 },
-    { file: 'plant-d-lean.png', x: 50, y: 626, w: 64, h: 79, depth: 705 },
-    { file: 'plant-d-small.png', x: 22, y: 658, w: 52, h: 56, depth: 716 },
-    // right cluster: flipped, triangle of three, clear of the front chairs and the lofi chip
-    { file: 'plant-d-tall-flip.png', x: 1140, y: 586, w: 82, h: 104, depth: 690 },
-    { file: 'plant-d-lean-flip.png', x: 1092, y: 600, w: 66, h: 81, depth: 681 },
-    { file: 'plant-d-small-flip.png', x: 1148, y: 652, w: 52, h: 56, depth: 708 },
+    // left cluster: ~18% larger, dimmed to the lounge floor; stay left of the husky
+    { file: 'plant-d-tall.png', x: 2, y: 570, w: 100, h: 142, depth: 695 },
+    { file: 'plant-d-lean.png', x: 26, y: 608, w: 76, h: 106, depth: 701 },
+    { file: 'plant-d-small.png', x: 14, y: 644, w: 62, h: 76, depth: 711 },
+    // right cluster: ~18% larger, dimmed to the dark floor, arranged around the lofi button
+    // (keep-out about x>=1190, y>=687 in plate px). Leaves may arch above the chip, never over it.
+    { file: 'plant-d-tall-flip.png', x: 1078, y: 568, w: 100, h: 142, depth: 693 },
+    { file: 'plant-d-lean-flip.png', x: 1130, y: 588, w: 90, h: 126, depth: 699 },
+    { file: 'plant-d-small-flip.png', x: 1150, y: 647, w: 58, h: 71, depth: 710 },
   ],
 };
 const plantsQ = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('plants') : null;
