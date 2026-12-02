@@ -39,6 +39,7 @@ push_now() { # 0 pushed or nothing to do, 1 failed
   local started tree old c out kb
   started=$(date +%s)
   . bin/pages-pull.sh; pull_main
+  portfolio_source_newer || true  # pick up a newer bot2 snapshot before this build
   bin/pages-build.sh || return 1; write_receipt
   ensure_repo || { log "repo check/create failed"; return 1; }
   init_git
@@ -73,6 +74,7 @@ case "${1:-}" in
     if ! authed; then [ -f "$NOAUTH" ] || { log "gh not logged in, waiting"; touch "$NOAUTH"; }; exit 0; fi
     rm -f "$NOAUTH"
     . bin/pages-pull.sh; if refresh_requested; then touch "$WAKE"; fi # ↻ on the site skips the 10 min wait (hourly cap still applies)
+    if portfolio_source_newer; then touch "$WAKE"; fi # new Robinhood snapshot: publish without waiting 10 min
     last=$(cat "$LAST" 2>/dev/null || echo 0); failed=$(cat "$FAIL" 2>/dev/null || echo 0)
     [ -f "$WAKE" ] || [ $((now-last)) -ge "$MIN_GAP" ] || exit 0
     [ $((now-failed)) -ge "$RETRY" ] || exit 0

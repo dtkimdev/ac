@@ -58,6 +58,30 @@ refresh_requested() {
   return 0
 }
 
+
+# When bot2 writes a newer Robinhood snapshot (mtime newer than data/portfolio.json), rewrite
+# data/portfolio.json from those files (write_agent_city.py: local files only, no broker calls;
+# its output carries values, so it is never logged) and return 0 so tick can publish at once.
+portfolio_source_newer() {
+  local dest="$PWD/data/portfolio.json" newest=0 mt dest_mt=0 f
+  for f in /workspace/david-stack/desk-state/latest-portfolio.json \
+           /workspace/david-stack/desk-state/latest-portfolio-20*.json \
+           /workspace/david-stack/journal/portfolio-latest.grokbot.json; do
+    [ -f "$f" ] || continue
+    mt=$(stat -c %Y "$f")
+    [ "$mt" -gt "$newest" ] && newest=$mt
+  done
+  [ "$newest" -gt 0 ] || return 1
+  [ -f "$dest" ] && dest_mt=$(stat -c %Y "$dest")
+  [ "$newest" -gt "$dest_mt" ] || return 1
+  if python3 /workspace/david-stack/write_agent_city.py >/dev/null 2>&1; then
+    log "pages-watch: portfolio snapshot newer, refreshed"
+    return 0
+  fi
+  log "pages-watch: portfolio refresh failed (keeping the last snapshot)"
+  return 1
+}
+
 write_receipt() { # the live site serves this as /published.json, so any bot can check its change went out
   # "version": VERSION in public/office2d/config.js (AGENTS.md, Versions), the same number shown beside the clock
   local ver
