@@ -429,7 +429,7 @@ export async function run(base, orig, assets, src = assets, art = '/scene-art/')
       else g.drawImage(q[k], Math.round(x0 * S), Math.round(y0 * S)); }
     g.restore();
   };
-  for (const k of ['dusk', 'night']) drawLounge(ctx(hi[k]), k);
+  if (!window.__sceneNoLounge) for (const k of ['dusk', 'night']) drawLounge(ctx(hi[k]), k); // run-scene.js --no-lounge: clean floor for new lounge designs
   const bagMasks = {}; for (const nm of ['bag-r', 'bag-b', 'bag-m', 'table']) { const r = L.masks[nm], w = Math.round((r[2] - r[0]) * PW * 2), h = Math.round((r[3] - r[1]) * PH * 2), m = canvas(w, h), mg = ctx(m), q = LG[nm];
     mg.setTransform(2, 0, 0, 2, -r[0] * PW * 2, -r[1] * PH * 2); mg.drawImage(q.dusk, q.rect[0], q.rect[1], q.dusk.width / S, q.dusk.height / S); bagMasks[nm + '-mask.png'] = m.toDataURL('image/png'); }
   log.push('lounge');
