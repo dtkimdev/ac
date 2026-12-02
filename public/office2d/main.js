@@ -366,6 +366,13 @@ function stepPose(w, dt) {
   s.self = P.a > 0;
 }
 D.turn = i => startTurn(typeof i === 'number' ? wl[i] : findWorker(i), 4);
+// test aid: freeze a seated bot at pose b (0 back .. 4 front, 5 = the talking pose), head at hb, dir -1 mirrored. Held until reload.
+// row: draw another sprite row in that chair (e.g. 11 Shopper, who works standing in the kitchen and never turns in a chair)
+D.setPose = (name, b, hb, dir, row) => {
+  const w = typeof name === 'number' ? wl[name] : findWorker(name); if (!w || w.walk) return false; if (row != null) w.sprite = row;
+  const P = w.pose, talk = b >= 5; Object.assign(P, { a: 1, b: talk ? 2 : b, hb: talk ? 2 : hb ?? b, from: 0, to: 0, dur: 0, p: 0, hold: 1e9, after: null, done: null, dir: dir || 1, chat: talk ? 1 : 0, chatTo: talk ? 1 : 0, nod: 0 });
+  w.tripT = w.turnT = 1e9; w.seat.self = true; return P;
+};
 
 // ---------- neighbour chat: two idle desk neighbours face each other for a moment. Cosmetic: never written to the interactions feed ----------
 let nchat = null, nchatT = DEMO ? 2 : 60 + rnd() * 140;
@@ -406,7 +413,7 @@ function stepChat(dt) {
 }
 D.neighbourChat = i => { const w = typeof i === 'number' ? wl[i] : findWorker(i), p = w && seats.filter(s => s.desk === w.seat.desk && s.bot); return !!(p && p.length === 2 && startChat(workers.get(p[0].bot.id), workers.get(p[1].bot.id))); };
 // debug aids for portable/shot.js: a bot's on-screen box in CSS pixels (with padding), and who is walking
-D.boxOf = (name, pad = 30) => { const w = findWorker(name); if (!w) return null; const b = w.box, c = 1 / (dpr * qual.scale); return [(offX + b[0] * k) * c - pad, (offY + b[1] * k) * c - pad, (b[2] - b[0]) * k * c + pad * 2, (b[3] - b[1]) * k * c + pad * 2].map(Math.round); };
+D.boxOf = (name, pad = 30) => { const w = findWorker(name); if (!w) return null; const b = w.box, c = innerWidth / cv.width; /* CSS px per canvas px: VIEW.maxWidth can cap the canvas below dpr */ return [(offX + b[0] * k) * c - pad, (offY + b[1] * k) * c - pad, (b[2] - b[0]) * k * c + pad * 2, (b[3] - b[1]) * k * c + pad * 2].map(Math.round); };
 D.order = () => items.map(it => `${it.k.toFixed(1)} ${['monitor', 'occluder', 'chair', 'bot', 'overlay', 'dog', 'bossfx', 'lounge', 'steam', 'prop'][it.t]} ${it.t === 3 ? it.r.bot.name : it.t === 0 ? it.r.desk.id + it.r.idx : it.t === 1 ? it.r.mask : it.t === 2 ? it.r.desk.id + it.r.idx : ''}`); // painter's order, back to front
 D.navShow = () => { // draws the walking graph (yellow), behind-desk zones (red) and seats (blue) over the canvas, until reload
   const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:5;pointer-events:none';
@@ -1372,33 +1379,21 @@ function drawBust(w, t) { // the default pose at the desk: the back bust behind 
 // The body pictures have an open neck hole under the hood: facing round, it showed whatever was behind the bot (the dark chair and desk) as a
 // black band under the chin (David, 2026-11-10). A neck is drawn behind the body, so the hole shows skin, shaded under the chin.
 // The frame whose body is on show: the wipe from frame i to i + 1 is opaque over the old one by f = 0.5 (and the talking pose by chat = 0.5).
-// Neck and head sit on that frame's own collar. Blending the neck Y of two frames left the head floating above the collar mid-turn (the frames'
-// necks differ by up to 12 atlas px), so a long skin neck showed (David, round 9).
+// The head's x follows that frame; its y is the front collar's for every frame (round 13). Round 9 blended the neck Y of two frames, which
+// left a long skin neck mid-turn; round 11 used each frame's own neck, which made the head jump up mid-turn.
 const HEAD_SINK = 4; // body px below the collar so the scarf/chin overlaps the hoodie
-// Per sprite row, per yaw (0=back .. 4=front, 5=talk): Y in the head cell that sits on the body collar.
-// One shared anchor[1] (168) left scarves and chins floating on some angles and buried on others (David, round 11).
-const HEAD_JOIN = [
-  [157, 173, 164, 175, 176, 175],
-  [156, 160, 159, 180, 181, 180],
-  [156, 156, 160, 171, 172, 171],
-  [159, 164, 166, 182, 180, 182],
-  [174, 174, 175, 174, 172, 174],
-  [154, 164, 159, 176, 175, 176],
-  [174, 176, 174, 173, 171, 173],
-  [177, 159, 156, 182, 184, 182],
-  [172, 170, 170, 172, 171, 172],
-  [176, 176, 176, 176, 173, 176],
-  [158, 158, 160, 169, 172, 169],
-  [168, 170, 170, 166, 171, 166],
-  [154, 156, 158, 167, 172, 167],
-  [167, 170, 175, 190, 191, 190],
-  [156, 159, 162, 176, 175, 176],
-  [168, 166, 162, 171, 171, 171],
-  [169, 173, 175, 174, 171, 174]
-];
+// Per sprite row: Y in the head cell that sits on the front (yaw 4) collar, so the chin rests on the hoodie.
+// Round 13 (David): the head stays at one seated height through the whole turn. The head cells are painted at one level (the skull top is at
+// the same cell Y in every yaw), but each yaw used to be placed with its own join and on the neck of the body frame on show (79.8 back ..
+// 91.8 side, 104 talk). That moved the skull by up to 19 body px between yaws, and mid-turn the leading head (hb runs ahead of b) sat on the
+// lagging body's higher neck, so the head jumped up between back and front. Now every yaw uses the front's join on the front collar.
+const HEAD_JOIN = [176, 181, 172, 180, 172, 175, 171, 184, 171, 173, 172, 171, 172, 191, 175, 171, 171];
+// The talking body (frame 5) leans, so its collar sits 13 px lower than the front's: it is stretched up from the floor to the front collar
+// (about 8%), so the head keeps its height while talking without a skin neck.
+const talkSy = T => (T.floor - T.frames[4].neck) / (T.floor - T.frames[5].neck);
 const onShow = (T, i, f, chat) => chat >= 0.5 ? T.frames[5] : T.frames[f < 0.5 ? i : Math.min(5, i + 1)];
 function neck(T, i, f, chatIn, alpha, row, F) {
-  const hx = F.head[0] - T.cx, nk = F.neck, face = Math.min(1, Math.max(0, (i + f - 1.3) / 1.2) + chatIn);
+  const hx = F.head[0] - T.cx, nk = T.frames[4].neck, face = Math.min(1, Math.max(0, (i + f - 1.3) / 1.2) + chatIn);
   if (face <= 0.02 || row >= T.sprites.length) return;
   // a short sliver under the scarf only (round 11): the body atlas now fills the hoodie opening, and a 16–40 px skin bar showed as a patch on the chest
   const g = ctx.createLinearGradient(0, nk - 6, 0, nk + 2); g.addColorStop(0, '#8e5e48'); g.addColorStop(1, '#b97f62');
@@ -1411,23 +1406,23 @@ function drawFrame(w, t, alpha) { // whole body + swivel chair from the turn atl
   ctx.setTransform(k, 0, 0, k, offX, offY); ctx.translate(s.x + swing * 3 * sign * P2.dir * ts, s.base + Math.sin(t * 1.7 + w.ph) * 0.5 * ts); ctx.scale(up * ts, ts); ctx.translate(0, -T.floor); // scaleX is only ever the mirror
   ctx.translate(0, T.floor * 0.5); ctx.rotate(swing * 0.03 * sign); ctx.translate(0, -T.floor * 0.5); // the weight shifts with the turn
   const stepIn = win(f, 0.4, 0.52), stepOut = win(f, 0.5, 0.62), chatIn = win(P2.chat, 0.44, 0.5), chatOut = win(P2.chat, 0.5, 0.56), sx = j => j * cw, sy = row * ch;
-  const body = (j, a) => { if (a > 0.004) { ctx.globalAlpha = alpha * a; ctx.drawImage(turnB, sx(j) * ATL, sy * ATL, cw * ATL, ch * ATL, -T.cx, 0, cw, ch); } };
+  const body = (j, a) => { if (a > 0.004) { const ys = j === 5 ? talkSy(T) : 1; ctx.globalAlpha = alpha * a; ctx.drawImage(turnB, sx(j) * ATL, sy * ATL, cw * ATL, ch * ATL, -T.cx, T.floor * (1 - ys), cw, ch * ys); } };
   const F = onShow(T, i, f, P2.chat || 0);
   neck(T, i, f, chatIn, alpha, w.sprite, F);
   body(i, (1 - stepOut) * (1 - chatOut)); body(i + 1, stepIn * (1 - chatOut)); body(5, chatIn);
   // the talking pose (5) steps in like the turn frames: it is fully drawn over an opaque old pose before the old one fades. It used to
   // cross-fade (both half see-through), so the desk screen showed through faces and caps whenever a bot started or stopped talking.
-  // head: anchored on the neck of the body frame on show (not the leading head's frame); the leading angle only picks the painted head.
-  // Round 11: attach sinks HEAD_SINK below the collar, and each head uses its own join Y (HEAD_JOIN) so the scarf/chin sits on the hoodie at every angle. No vertical lead, no clip (a fixed clip cut through scarves and long hair). Leftover torso in the head cells was cleared in the atlas; the body opening was filled with hoodie color so a skin bar no longer shows on the chest.
-  const hx = F.head[0], nk = F.neck + HEAD_SINK;
+  // head: x follows the body frame on show; y is one level for every yaw (round 13, see HEAD_JOIN), so the leading head never lifts off a lagging body.
+  // Round 11: attach sinks HEAD_SINK below the collar. No vertical lead, no clip (a fixed clip cut through scarves and long hair). Leftover torso in the head cells was cleared in the atlas; the body opening was filled with hoodie color so a skin bar no longer shows on the chest.
+  const hx = F.head[0], nk = T.frames[4].neck + HEAD_SINK;
   const hB = Math.min(4, P2.hb), hi = Math.min(3, hB | 0), hf = hB - hi, hIn = win(hf, 0.4, 0.52), hOut = win(hf, 0.5, 0.62), hk = T.headScale * (T.sprites[row] || T.sprites[0]).sc, hr = w.tilt * 0.06 + nod * P2.dir + swing * 0.05 * sign;
   ctx.save(); ctx.translate(hx - T.cx, nk); ctx.rotate(hr); ctx.translate(0, Math.max(0, nod) * 18); // the nod dips the chin, never lifts the head off the collar
-  const dw = hw * hk, dh = hh * hk, ax = T.anchor[0], ox = -ax * hk, join = (j) => ((HEAD_JOIN[row] && HEAD_JOIN[row][j]) || T.anchor[1]);
-  const head = (j, a) => { if (a <= 0.004) return; const oy = -join(j) * hk; ctx.globalAlpha = alpha * a; if (j === 0 && up < 0) { ctx.save(); ctx.scale(-1, 1); ctx.drawImage(turnH, 0, row * hh * ATL, hw * ATL, hh * ATL, ox, oy, dw, dh); ctx.restore(); } else ctx.drawImage(turnH, j * hw * ATL, row * hh * ATL, hw * ATL, hh * ATL, ox, oy, dw, dh); }; // the back head stays as the bust painted it, on either side
+  const dw = hw * hk, dh = hh * hk, ax = T.anchor[0], ox = -ax * hk, oy = -(HEAD_JOIN[row] || T.anchor[1]) * hk;
+  const head = (j, a) => { if (a <= 0.004) return; ctx.globalAlpha = alpha * a; if (j === 0 && up < 0) { ctx.save(); ctx.scale(-1, 1); ctx.drawImage(turnH, 0, row * hh * ATL, hw * ATL, hh * ATL, ox, oy, dw, dh); ctx.restore(); } else ctx.drawImage(turnH, j * hw * ATL, row * hh * ATL, hw * ATL, hh * ATL, ox, oy, dw, dh); }; // the back head stays as the bust painted it, on either side
   head(hi, (1 - hOut) * (1 - chatOut)); head(hi + 1, hIn * (1 - chatOut)); head(5, chatIn);
   ctx.restore(); ctx.globalAlpha = 1;
   P();
-  w.box[0] = s.x - cw * ts / 2; w.box[1] = s.base + (nk - T.floor - join(Math.min(5, Math.round(hB))) * hk) * ts; w.box[2] = s.x + cw * ts / 2; w.box[3] = s.base;
+  w.box[0] = s.x - cw * ts / 2; w.box[1] = s.base + (nk - T.floor + oy) * ts; w.box[2] = s.x + cw * ts / 2; w.box[3] = s.base;
   w.hx = s.x; w.hy = w.box[1];
 }
 function drawSeated(w, t) {
