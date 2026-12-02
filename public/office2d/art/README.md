@@ -286,6 +286,12 @@ Pictures placed on the room floor by config.js PROPS (x, y, w, h in plate pixels
 | `plant-b-right.png` | Plant layout B (?plants=b), low potted plant, front-right floor corner (round 12) |  |
 | `plant-c-left.png` | Plant layout C (?plants=c), small potted plant, front-left floor corner (round 12) |  |
 | `plant-c-right.png` | Plant layout C (?plants=c), small potted plant, front-right floor corner (round 12) |  |
+| `plant-d-tall.png` | Plant layout D (?plants=d), tall cartoon monstera, terracotta pot, left front cluster (round 12) |  |
+| `plant-d-tall-flip.png` | Plant layout D (?plants=d), tall cartoon monstera, terracotta pot, right front cluster (round 12) |  |
+| `plant-d-lean.png` | Plant layout D (?plants=d), medium cartoon monstera, terracotta pot, left front cluster (round 12) |  |
+| `plant-d-lean-flip.png` | Plant layout D (?plants=d), medium cartoon monstera, terracotta pot, right front cluster (round 12) |  |
+| `plant-d-small.png` | Plant layout D (?plants=d), small cartoon monstera, terracotta pot, left front cluster (round 12) |  |
+| `plant-d-small-flip.png` | Plant layout D (?plants=d), small cartoon monstera, terracotta pot, right front cluster (round 12) |  |
 
 ### Drawn in code (no picture file)
 

@@ -555,7 +555,7 @@
    "files": {
     "ac-music.mp3": {
      "label": "Lofi Trance Mix by Velvet Vinyl (background music)",
-     "title": "Lofi Trance Mix · Velvet Vinyl"
+     "title": "Lofi Trance Mix \u00b7 Velvet Vinyl"
     }
    }
   },
@@ -588,6 +588,24 @@
     },
     "plant-c-right.png": {
      "label": "Plant layout C (?plants=c), small potted plant, front-right floor corner (round 12)"
+    },
+    "plant-d-tall.png": {
+     "label": "Plant layout D (?plants=d), tall cartoon monstera, terracotta pot, left front cluster (round 12)"
+    },
+    "plant-d-tall-flip.png": {
+     "label": "Plant layout D (?plants=d), tall cartoon monstera, terracotta pot, right front cluster (round 12)"
+    },
+    "plant-d-lean.png": {
+     "label": "Plant layout D (?plants=d), medium cartoon monstera, terracotta pot, left front cluster (round 12)"
+    },
+    "plant-d-lean-flip.png": {
+     "label": "Plant layout D (?plants=d), medium cartoon monstera, terracotta pot, right front cluster (round 12)"
+    },
+    "plant-d-small.png": {
+     "label": "Plant layout D (?plants=d), small cartoon monstera, terracotta pot, left front cluster (round 12)"
+    },
+    "plant-d-small-flip.png": {
+     "label": "Plant layout D (?plants=d), small cartoon monstera, terracotta pot, right front cluster (round 12)"
     }
    }
   }

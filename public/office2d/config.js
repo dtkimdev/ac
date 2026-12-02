@@ -112,8 +112,8 @@ export const BOOKS = {
 // Extra pictures placed in the room. Put the image in art/props/ and list it in art/pack.json, then add a line here. x, y, w, h are in plate pixels (the room is 1280 x 720).
 // depth is the floor line: things lower on screen (bigger y) draw in front. Use the item's bottom edge, y + h, unless it should sit behind something.
 // Example: { file: 'plant-new.png', x: 600, y: 560, w: 60, h: 90, depth: 650 },
-// Plant layouts (round 12): 'current' is the round 11 pair; a, b, c are compact corner alternatives (shorter, same foot line) for David to
-// pick from. PLANTS picks the default; ?plants=a|b|c|current overrides it in the address bar.
+// Plant layouts (round 12): 'current' is the round 11 pair; a, b, c are earlier compact options; d is a 3-plant monstera
+// cluster in each front corner. PLANTS picks the default; ?plants=a|b|c|d|current overrides it in the address bar.
 export const PLANTS = 'current';
 export const PLANT_SETS = {
   current: [
@@ -131,6 +131,16 @@ export const PLANT_SETS = {
   c: [
     { file: 'plant-c-left.png', x: 52, y: 622, w: 110, h: 94, depth: 716 }, // zen tray, short bamboo, moss, lantern
     { file: 'plant-c-right.png', x: 1128, y: 622, w: 110, h: 94, depth: 716 },
+  ],
+  d: [
+    // left cluster: tall back-left, lean back-right, small offset in front; stay left of the husky
+    { file: 'plant-d-tall.png', x: 4, y: 590, w: 84, h: 107, depth: 697 },
+    { file: 'plant-d-lean.png', x: 50, y: 626, w: 64, h: 79, depth: 705 },
+    { file: 'plant-d-small.png', x: 22, y: 658, w: 52, h: 56, depth: 716 },
+    // right cluster: flipped, triangle of three, clear of the front chairs and the lofi chip
+    { file: 'plant-d-tall-flip.png', x: 1140, y: 586, w: 82, h: 104, depth: 690 },
+    { file: 'plant-d-lean-flip.png', x: 1092, y: 600, w: 66, h: 81, depth: 681 },
+    { file: 'plant-d-small-flip.png', x: 1148, y: 652, w: 52, h: 56, depth: 708 },
   ],
 };
 const plantsQ = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('plants') : null;
