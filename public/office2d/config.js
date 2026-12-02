@@ -4,7 +4,7 @@
 // The live version (David, 2026-12-01). Shown as the bare number in small type inside the bookcase clock, above the A / P,
 // and in /published.json "version".
 // Every change that reaches the live site raises it and adds an entry at the top of CHANGELOG.md (rules: AGENTS.md, "Versions").
-export const VERSION = '1.1';
+export const VERSION = '1.2';
 
 // ↻ button on the live site: rings a GitHub workflow that the publisher watches (see main.js setupPagesRefresh).
 // waitSeconds: how long the button watches /published.json (awake computer 2-4 min; asleep, the workflow wakes it after 5 min).
@@ -112,10 +112,29 @@ export const BOOKS = {
 // Extra pictures placed in the room. Put the image in art/props/ and list it in art/pack.json, then add a line here. x, y, w, h are in plate pixels (the room is 1280 x 720).
 // depth is the floor line: things lower on screen (bigger y) draw in front. Use the item's bottom edge, y + h, unless it should sit behind something.
 // Example: { file: 'plant-new.png', x: 600, y: 560, w: 60, h: 90, depth: 650 },
-export const PROPS = [
-  { file: 'plant-front-left.png', x: 86, y: 576, w: 70, h: 140, depth: 716 }, // front-left floor, left of the red bean bag (round 11)
-  { file: 'plant-front-right.png', x: 1138, y: 578, w: 76, h: 136, depth: 716 }, // front-right corner, right of the front chairs, clear of the book aisle
-];
+// Plant layouts (round 12): 'current' is the round 11 pair; a, b, c are compact corner alternatives (shorter, same foot line) for David to
+// pick from. PLANTS picks the default; ?plants=a|b|c|current overrides it in the address bar.
+export const PLANTS = 'current';
+export const PLANT_SETS = {
+  current: [
+    { file: 'plant-front-left.png', x: 86, y: 576, w: 70, h: 140, depth: 716 }, // front-left floor, left of the red bean bag (round 11)
+    { file: 'plant-front-right.png', x: 1138, y: 578, w: 76, h: 136, depth: 716 }, // front-right corner, right of the front chairs, clear of the book aisle
+  ],
+  a: [
+    { file: 'plant-a-left.png', x: 82, y: 606, w: 58, h: 110, depth: 716 }, // short bamboo in a celadon pot
+    { file: 'plant-a-right.png', x: 1152, y: 606, w: 58, h: 110, depth: 716 },
+  ],
+  b: [
+    { file: 'plant-b-left.png', x: 36, y: 622, w: 100, h: 94, depth: 716 }, // pine bonsai on a wood tray with stones
+    { file: 'plant-b-right.png', x: 1130, y: 618, w: 108, h: 98, depth: 716 },
+  ],
+  c: [
+    { file: 'plant-c-left.png', x: 52, y: 622, w: 110, h: 94, depth: 716 }, // zen tray, short bamboo, moss, lantern
+    { file: 'plant-c-right.png', x: 1128, y: 622, w: 110, h: 94, depth: 716 },
+  ],
+};
+const plantsQ = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('plants') : null;
+export const PROPS = PLANT_SETS[(plantsQ || '').toLowerCase()] || PLANT_SETS[PLANTS] || PLANT_SETS.current;
 
 // The Bears' next game, written on the kitchen menu board (David, 2026-11-20; banner.js, data from bin/bears.js -> bears.json). The board's
 // place and size come from the room pictures (portable/art/scene.js BOARD_RECT -> layout.json kitchen.board). show: false hides it.

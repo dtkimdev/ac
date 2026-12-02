@@ -570,6 +570,24 @@
     },
     "plant-front-right.png": {
      "label": "Potted plant, cream ceramic pot, front-right floor corner (round 11)"
+    },
+    "plant-a-left.png": {
+     "label": "Plant layout A (?plants=a), compact potted plant, front-left floor corner (round 12)"
+    },
+    "plant-a-right.png": {
+     "label": "Plant layout A (?plants=a), compact potted plant, front-right floor corner (round 12)"
+    },
+    "plant-b-left.png": {
+     "label": "Plant layout B (?plants=b), low potted plant, front-left floor corner (round 12)"
+    },
+    "plant-b-right.png": {
+     "label": "Plant layout B (?plants=b), low potted plant, front-right floor corner (round 12)"
+    },
+    "plant-c-left.png": {
+     "label": "Plant layout C (?plants=c), small potted plant, front-left floor corner (round 12)"
+    },
+    "plant-c-right.png": {
+     "label": "Plant layout C (?plants=c), small potted plant, front-right floor corner (round 12)"
     }
    }
   }

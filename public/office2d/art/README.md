@@ -280,6 +280,12 @@ Pictures placed on the room floor by config.js PROPS (x, y, w, h in plate pixels
 |---|---|---|
 | `plant-front-left.png` | Potted plant, terracotta pot, front-left floor by the red bean bag (round 11) |  |
 | `plant-front-right.png` | Potted plant, cream ceramic pot, front-right floor corner (round 11) |  |
+| `plant-a-left.png` | Plant layout A (?plants=a), compact potted plant, front-left floor corner (round 12) |  |
+| `plant-a-right.png` | Plant layout A (?plants=a), compact potted plant, front-right floor corner (round 12) |  |
+| `plant-b-left.png` | Plant layout B (?plants=b), low potted plant, front-left floor corner (round 12) |  |
+| `plant-b-right.png` | Plant layout B (?plants=b), low potted plant, front-right floor corner (round 12) |  |
+| `plant-c-left.png` | Plant layout C (?plants=c), small potted plant, front-left floor corner (round 12) |  |
+| `plant-c-right.png` | Plant layout C (?plants=c), small potted plant, front-right floor corner (round 12) |  |
 
 ### Drawn in code (no picture file)
 

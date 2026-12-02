@@ -11,7 +11,7 @@ import { VIEW, BUBBLE, BOTS, behaviorOf, LOITER, CHAT, DOG_MOODS, DOG, WALK, PRO
 import { makeBanner } from './banner.js';
 
 const STATIC = !!window.AC_STATIC; // GitHub Pages build (bin/pages-build.sh): relative URLs, state.json polled instead of /api/*
-const PW = 1280, PH = 720, A = (STATIC ? '' : '/') + 'office2d/art/', V = '?v=41'; // V: cache version for local servers; the published site stamps each file itself
+const PW = 1280, PH = 720, A = (STATIC ? '' : '/') + 'office2d/art/', V = '?v=42'; // V: cache version for local servers; the published site stamps each file itself
 // the art pack (art/pack.json): pictures are asked for by file name and found in their folder here. On the published site every file
 // carries its own content stamp, so a browser fetches again exactly the pictures that changed (bin/art-pack.js stamp).
 const BID = new URL(import.meta.url).searchParams.get('b');
@@ -741,9 +741,11 @@ function drawClock(t) {
     // one letter, A or P (David, 2026-11-10), set off from the minutes by a small margin and sitting on the digits' baseline
     g.shadowBlur = 8; g.font = `800 ${Math.round(dh * 0.5)}px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
     g.fillStyle = on; g.fillText(pm ? 'P' : 'A', x - gap + margin + ampm / 2, y0 + dh);
-    // the version (config.js VERSION, e.g. 1.1), small, centred above the A / P in the clock's own glass (David, 2026-12-01)
-    g.shadowBlur = 5; g.font = `700 ${Math.round(dh * 0.22)}px ${SANS}`; g.textBaseline = 'middle';
-    g.fillStyle = 'rgba(255,196,122,.78)'; g.fillText(VERSION, x - gap + margin + ampm / 2, y0 + dh * 0.3);
+    // the version (config.js VERSION, e.g. 1.2), centred above the A / P in the clock's own glass (David, 2026-12-01); bigger and bolder
+    // in round 12, squeezed (maxWidth) so it never reaches the minutes or the glass edge
+    const vx = x - gap + margin + ampm / 2, vw = 2 * Math.min(vx - (x - gap) - dh * 0.06, ix + iw - dh * 0.06 - vx);
+    g.shadowBlur = 6; g.font = `800 ${Math.round(dh * 0.36)}px ${SANS}`; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(255,196,122,.92)'; g.fillText(VERSION, vx, y0 + dh * 0.27, vw);
     g.textBaseline = 'alphabetic';
     g.shadowBlur = 0;
     const gl = g.createLinearGradient(ix, iy, ix + iw * 0.6, iy + ih); gl.addColorStop(0, 'rgba(255,255,255,.10)'); gl.addColorStop(0.45, 'rgba(255,255,255,0)'); // glass sheen
