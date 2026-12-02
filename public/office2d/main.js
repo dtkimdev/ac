@@ -11,7 +11,7 @@ import { VIEW, BUBBLE, BOTS, behaviorOf, LOITER, CHAT, DOG_MOODS, DOG, WALK, PRO
 import { makeBanner } from './banner.js';
 
 const STATIC = !!window.AC_STATIC; // GitHub Pages build (bin/pages-build.sh): relative URLs, state.json polled instead of /api/*
-const PW = 1280, PH = 720, A = (STATIC ? '' : '/') + 'office2d/art/', V = '?v=42'; // V: cache version for local servers; the published site stamps each file itself
+const PW = 1280, PH = 720, A = (STATIC ? '' : '/') + 'office2d/art/', V = '?v=43'; // V: cache version for local servers; the published site stamps each file itself
 // the art pack (art/pack.json): pictures are asked for by file name and found in their folder here. On the published site every file
 // carries its own content stamp, so a browser fetches again exactly the pictures that changed (bin/art-pack.js stamp).
 const BID = new URL(import.meta.url).searchParams.get('b');
@@ -728,8 +728,18 @@ function drawClock(t) {
     CK.m = m; const d = CK.d || (CK.d = mk(W + 40, H + 40)), g = d.getContext('2d'), [ix, iy, iw, ih] = CK.inner;
     g.clearRect(0, 0, d.width, d.height);
     const h12 = Math.floor(m / 60) % 12 || 12, mm = m % 60, pm = m >= 720, digs = h12 >= 10 ? [1, h12 % 10, (mm / 10) | 0, mm % 10] : [h12, (mm / 10) | 0, mm % 10], nd = digs.length, ci = nd - 3; // ci: the colon follows this digit
-    const dh = ih * 0.66, dw = dh * 0.46, t = dh * 0.12, gap = dw * 0.36, col = dw * 0.42, margin = dw * 0.45, ampm = dw * 0.52; // margin: the space before A / P
-    const total = (dw + gap) * nd - gap + col + margin + ampm, x0 = ix + (iw - total) / 2, y0 = iy + (ih - dh) / 2;
+    let dh = ih * 0.66, dw = dh * 0.46, t = dh * 0.12, gap = dw * 0.36, col = dw * 0.42, margin = dw * 0.45, ampm = dw * 0.52; // margin: the space before A / P
+    // reserve a right-hand slot so VERSION stays this size, clear of the last minute digit, and inside the bezel (round 12)
+    g.font = `800 ${Math.round(dh * 0.36)}px ${SANS}`;
+    const tw = g.measureText(VERSION).width, vPad = dh * 0.16, rightCol = Math.max(margin + ampm, vPad + tw), side = dh * 0.06;
+    let digitsW = (dw + gap) * nd - gap + col;
+    const budget = iw - 2 * side;
+    if (digitsW + rightCol > budget) { // 4-digit hours are tight: shrink gaps first, then the digit width, never the version
+      const cuts = Math.max(1, nd - 1), need = digitsW + rightCol - budget, trim = Math.min(gap * 0.4, need / cuts);
+      gap -= trim; digitsW = (dw + gap) * nd - gap + col;
+      if (digitsW + rightCol > budget) { const s = (budget - rightCol) / digitsW; dw *= s; gap *= s; col *= s; t *= s; margin *= s; ampm *= s; digitsW = (dw + gap) * nd - gap + col; }
+    }
+    const total = digitsW + rightCol, x0 = ix + (iw - total) / 2, y0 = iy + (ih - dh) / 2;
     const on = '#ffc47a', off = 'rgba(255,170,90,.06)';
     g.shadowColor = 'rgba(255,140,50,.85)'; g.shadowBlur = 14;
     let x = x0;
@@ -739,13 +749,13 @@ function drawClock(t) {
       if (i === ci) { const cx = x - gap / 2 + col / 2 - dh * 0.05; g.fillStyle = on; for (const v of [0.32, 0.7]) { g.beginPath(); g.arc(cx + (1 - v) * dh * 0.1, y0 + v * dh, t * 0.55, 0, 7); g.fill(); } x += col; }
     }
     // one letter, A or P (David, 2026-11-10), set off from the minutes by a small margin and sitting on the digits' baseline
+    const lastRight = x - gap, apx = lastRight + margin + ampm / 2;
     g.shadowBlur = 8; g.font = `800 ${Math.round(dh * 0.5)}px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    g.fillStyle = on; g.fillText(pm ? 'P' : 'A', x - gap + margin + ampm / 2, y0 + dh);
-    // the version (config.js VERSION, e.g. 1.2), centred above the A / P in the clock's own glass (David, 2026-12-01); bigger and bolder
-    // in round 12, squeezed (maxWidth) so it never reaches the minutes or the glass edge
-    const vx = x - gap + margin + ampm / 2, vw = 2 * Math.min(vx - (x - gap) - dh * 0.06, ix + iw - dh * 0.06 - vx);
+    g.fillStyle = on; g.fillText(pm ? 'P' : 'A', apx, y0 + dh);
+    // version above A / P, shifted right of the minutes, same 800 / 0.36 size, no maxWidth squeeze
+    const vx = lastRight + vPad + tw / 2;
     g.shadowBlur = 6; g.font = `800 ${Math.round(dh * 0.36)}px ${SANS}`; g.textBaseline = 'middle';
-    g.fillStyle = 'rgba(255,196,122,.92)'; g.fillText(VERSION, vx, y0 + dh * 0.27, vw);
+    g.fillStyle = 'rgba(255,196,122,.92)'; g.fillText(VERSION, vx, y0 + dh * 0.27);
     g.textBaseline = 'alphabetic';
     g.shadowBlur = 0;
     const gl = g.createLinearGradient(ix, iy, ix + iw * 0.6, iy + ih); gl.addColorStop(0, 'rgba(255,255,255,.10)'); gl.addColorStop(0.45, 'rgba(255,255,255,0)'); // glass sheen

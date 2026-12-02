@@ -4,7 +4,7 @@ What is live, newest first. Rules (when to raise the number, this exact entry sh
 The live number is `VERSION` in `public/office2d/config.js`; `/published.json` shows it as `"version"`.
 
 ## v1.2 · 2026-12-02 · 14. Dashboards
-- What: the version number in the bookcase clock is bigger and bolder (800 weight, about a third of the digit height), still inside the glass and clear of the minutes and the A / P.
+- What: the version number in the bookcase clock is bigger and bolder (800 weight, about a third of the digit height), shifted right of the minutes so the whole number sits inside the glass and clear of the last digit and the A / P.
 - What: the city is fully night at 19:00: dusk starts at 17:00 (night 50% at 18:00), golden hour ends by 19:00, and the live sky has evening steps at 17, 18 and 19 that fade in over the 10 minutes before each hour, so 19:00 on the real clock is dark.
 - What: three switchable plant layouts A / B / C (`?plants=a|b|c`, or `PLANTS` in config.js); the default stays the current round 11 pair.
 - Files: public/office2d/time.js, public/office2d/main.js, public/office2d/config.js, public/office2d/art/pack.json, public/office2d/art/README.md, public/office2d/art/props/plant-{a,b,c}-{left,right}.png, CHANGELOG.md
