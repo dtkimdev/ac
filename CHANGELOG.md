@@ -3,6 +3,13 @@
 What is live, newest first. Rules (when to raise the number, this exact entry shape): `AGENTS.md`, "Versions".
 The live number is `VERSION` in `public/office2d/config.js`; `/published.json` shows it as `"version"`.
 
+## v1.2 · 2026-12-03 · 14. Dashboards
+- What: the lounge uses design B (round shag rug, pouf bean bags, small lamp table) as the default, with the two dishes under the table removed. Office chairs stay as they were.
+- What: Shopper has a smooth high ponytail (hair C) that matches the other bots. Shopper and any new parent bot with no desk sit in the lounge's 3 bean bags; extras stand nearby if the bags are full. At least one or two other desk bots visit and sit in the lounge every minute, then walk back.
+- What: a seated bot's head stays at one height through a turn, including the first frame from the resting pose (the rest bust now uses the same front-collar anchor as the turn frames).
+- Files: public/office2d/main.js, public/office2d/config.js, public/office2d/art/layout.json, public/office2d/art/room/plate-*.webp, public/office2d/art/room/nochair-*.webp, public/office2d/art/room/masks/{bag-r,bag-b,bag-m,table}-mask.png, public/office2d/art/bots/front/f11.png, public/office2d/art/bots/back/w11.png, public/office2d/art/bots/turning/turn-heads.webp, public/office2d/art/bots/walking/walk-side.webp, bin/shopper-hair.py, design/shopper-hair/, CHANGELOG.md
+- Checks: node portable/check.js; node bin/art-pack.js check
+
 ## v1.1 · 2026-12-02 · 14. Dashboards
 - What: the version number in the bookcase clock is bigger and bolder (800 weight, about a third of the digit height), shifted right of the minutes so the whole number sits inside the glass and clear of the last digit and the A / P. The live number stays 1.1.
 - What: the city is fully night at 19:00: dusk starts at 17:00 (night 50% at 18:00), golden hour ends by 19:00, and the live sky has evening steps at 17, 18 and 19 that fade in over the 10 minutes before each hour, so 19:00 on the real clock is dark.

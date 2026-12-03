@@ -25,9 +25,6 @@ async function loadPack() {
 const q = new URLSearchParams(location.search);
 const DEMO = q.get('demo') === '1', EMBED = q.get('embed') === '1', NOTAGS = q.get('notags') === '1'; // notags: screenshot aid only
 if (EMBED) document.body.classList.add('embed');
-// round 13 preview switches: ?lounge=a|b|c|d and ?chairs=a|b|c (art/variants/). Without them nothing below is fetched or drawn
-const qv = (n, re) => { const v = (q.get(n) || '').toLowerCase(); return re.test(v) ? v : null; };
-const VARIANT = { lounge: qv('lounge', /^[a-d]$/), chairs: qv('chairs', /^[a-c]$/) };
 let seedN = (Date.now() & 0xffff) | 1;
 const rnd = () => ((seedN = Math.imul(seedN, 1664525) + 1013904223 >>> 0) / 4294967296);
 
@@ -61,13 +58,11 @@ const redGlow = glowSprite('255,70,50'), screenGlow = glowSprite('150,190,255');
 async function load() {
   await loadPack();
   L = await fetch(artUrl('layout.json'), { credentials: 'same-origin' }).then(r => r.json());
-  const vImgs = VARIANT.lounge || VARIANT.chairs ? await applyVariant() : null;
   const ships = L.airships.map(a => a.file), occ = L.occluders.map(o => o.mask);
   const [dusk, night, fgM, skyM, waterM, dogI, dog2I, legsI, tbI, thI, ncD, ncN, lapI, mugI, boatI, boatL, ...rest] = await Promise.all([img('plate-dusk.webp'), img('plate-night.webp'), img('fg-mask.png'), img('sky-mask.png'),
     img('water-mask.png'), img(L.corgi.file), img(L.corgi2), img(L.legs.file), img(L.turn.bodies), img(L.turn.heads), img('nochair-dusk.webp'), img('nochair-night.webp'), img(L.dash.laptop), img(L.dash.mug), img(L.boats.file), img(L.boats.lit),
     ...occ.map(m => img(m + '-mask.png')), ...ships.flatMap(f => [img(f + '-dusk.png'), img(f + '-night.png')]), ...L.sprites.map(s => img(s.file)), ...L.sprites.map(s => img(s.front))]);
-  if (vImgs) await vImgs.p;
-  plates = { dusk: withVariant(dusk, 'dusk'), night: withVariant(night, 'night') }; masks = { fg: fgM, sky: skyM };
+  plates = { dusk, night }; masks = { fg: fgM, sky: skyM };
   for (const n of FRONT()) { masks[n] = await img(n + '-mask.png'); over[n] = null; } // front plants: cut from the room picture, drawn over everyone
   occ.forEach((m, i) => { masks[m] = rest[i]; }); const r2 = rest.slice(occ.length);
   const shipImgs = ships.map((_, i) => ({ dusk: r2[i * 2], night: r2[i * 2 + 1] }));
@@ -91,7 +86,7 @@ async function load() {
   for (const d of L.desks) {
     d.seats.forEach((s, i) => {
       const x = s.x * PW, ctop = s.ctop * PH, base = s.base * PH, H = base - ctop, ts = H / T.chairH; // ts: plate px per turn-atlas px, from the chair in the plate
-      seats.push({ ...s, x, ctop, base, ts, hsc: ts * 0.78, neckY: base - (T.floor - F0.neck) * ts, top: ctop - H * 0.5, h: H * 1.05, clip: ctop + H * 0.56, chair: px(s.chair), feet: [s.feet[0] * PW, s.feet[1] * PH], desk: d, idx: i, bot: null, self: false, nc: L.nochair[s.nc], ncP: null });
+      seats.push({ ...s, x, ctop, base, ts, hsc: ts * 0.78, neckY: base - (T.floor - (T.frames[4].neck + 4)) * ts, top: ctop - H * 0.5, h: H * 1.05, clip: ctop + H * 0.56, chair: px(s.chair), feet: [s.feet[0] * PW, s.feet[1] * PH], desk: d, idx: i, bot: null, self: false, nc: L.nochair[s.nc], ncP: null });
     });
     const kinds = THEME_KINDS[d.theme] || THEME_KINDS.default, cuts = d.cuts || [];
     // just behind this desk's own chairs: screens paint over the row behind and over the desk-front occluder (so they stay running), while this desk's chairs and bots stay in front
@@ -104,77 +99,21 @@ async function load() {
   // a zone's back edge: the foot line of the desk row behind it (round 10: the sbp row at y 566 sat inside desk-fr's zone and took its key, 586,
   // so a walker there painted over that row's chairs, monitors and bots). At or behind that line a walker sorts by its own foot y.
   for (const z of zones) z.y0 = Math.max(-1e9, ...seats.filter(s => s.chair && s.feet[1] < z.key && s.x + (s.W || 0) * PW / 2 > z.x0 && s.x - (s.W || 0) * PW / 2 < z.x1).map(s => s.feet[1] + 4));
-  // a chair option: each seat's share of its chair-less rect (rects of neighbours overlap), split halfway between the two seats
-  if (VARIANT.chairs) for (const s of seats) if (s.nc) {
-    let x0 = s.nc[4], x1 = s.nc[4] + s.nc[2] / 2;
-    for (const o of seats) if (o !== s && o.nc && o.nc[5] < s.nc[5] + s.nc[3] / 2 && s.nc[5] < o.nc[5] + o.nc[3] / 2) { const m = (s.x + o.x) / 2; if (o.x < s.x) x0 = Math.max(x0, m); else if (o.x > s.x) x1 = Math.min(x1, m); }
-    s.ncX = [x0, x1];
-  }
   // right wall: slim monitors, behind everything that can walk (they hang far above the floor)
   for (const w of L.wall) { const Q = px(w.q), c = mk(WW, WH); monitors.push({ q: Q, desk: { id: 'wall', accent: '#7a78ff' }, idx: monitors.length, wall: w.id, c, g: c.getContext('2d'), cut: null, wc: null, wg: null, mask: null, bx: 0, by: 0, depth: 1, cx: (Q[0][0] + Q[2][0]) / 2, cy: (Q[0][1] + Q[2][1]) / 2, w: Q[1][0] - Q[0][0] }); }
-  // Dashboards (bot14) has no desk: her seat is the blue bean bag
-  const home = lng.bags.find(b => b.id === 'bag-b'), ld = L.desks.find(d => d.id === 'lounge');
-  seats.push({ x: home.sit[0], top: home.sit[1] - 90, h: 100, clip: home.sit[1], base: home.sit[1], feet: home.visit, node: home.node, chair: null, desk: ld, idx: 0, bot: null, bag: home, self: true });
+  // Lounge bags are home seats (round 13): Dashboards on bag-b, Shopper and new parent bots on the others.
+  const ld = L.desks.find(d => d.id === 'lounge');
+  lng.bags.forEach((home, i) => {
+    seats.push({ x: home.sit[0], top: home.sit[1] - 90, h: 100, clip: home.sit[1], base: home.sit[1], feet: home.visit, node: home.node, chair: null, desk: ld, idx: i, bot: null, bag: home, self: true });
+  });
   initDog();
-  // bots without a desk live in the kitchen: each gets a home spot to idle at between short trips (coffee, bean bags, the dogs)
-  standing = KITCHEN_HOMES.map((p, i) => kitchenHome(p, i));
+  // extras with no free bag stand next to the lounge (kitchen spots if those fill)
+  standing = LOUNGE_STAND.concat(KITCHEN_HOMES).map((p, i) => kitchenHome(p, i));
   D.screens = monitors.map(m => m.kind);
   propImgs = await Promise.all(PROPS.map(p => img(p.file)));
   buildStatic();
   D.loaded = true; maybeHi(); if (qual.lite) shrinkForLite();
   document.getElementById('loading').remove();
-}
-// a preview option: lounge-<v>.json goes over layout.json (its masks and occluders replace the bags' and the table's, the bags get new seats,
-// its lamp glows join the kitchen's), the chair option swaps the turning bodies. Returns the overlays still loading (full-size transparent
-// pictures). The lounge overlay becomes part of the plate itself (withVariant), so grade, day/night and lite treat it alike. The chair overlay
-// is laid on in paintBase's layer() for the room only: the chair-less pass under a turning bot leaves it out (see rebuildBase)
-// The lounge furniture stands in front of the back-left desk's chair legs, but the chair overlay and the chair-less patches (which still hold
-// the old bean bags' tops) were painted without it: vFront (the active lounge's bag/table masks) and vOld (the replaced ones) are cut from the
-// plate again over them (lngRedraw)
-let vOver = null, vChair = null, vFront = [], vOld = [], vOldM = {};
-async function applyVariant() {
-  const { lounge: lv, chairs: cv2 } = VARIANT, files = [];
-  vFront = L.occluders.map(o => o.mask).filter(m => /^(bag-|table$)/.test(m));
-  if (lv) {
-    const V2 = await fetch(artUrl(`lounge-${lv}.json`), { credentials: 'same-origin' }).then(r => r.json()), gone = new Set(V2.replaceOccluders || []);
-    Object.assign(L.masks, V2.masks);
-    L.occluders = [...L.occluders.filter(o => !gone.has(o.mask)), ...V2.occluders.map(o => ({ mask: o.mask, depth: o.depth }))];
-    for (const b of V2.bags || []) { const o = L.lounge.bags.find(x => x.id === b.id); if (o) Object.assign(o, { sit: b.sit, visit: b.visit, depth: b.depth, tilt: b.tilt }); } // node ids stay
-    L.lamps.push(...(V2.lamps || []));
-    files.push(`lng-${lv}-overlay-dusk.webp`, `lng-${lv}-overlay-night.webp`);
-    vOld = [...gone].filter(m => L.masks[m]); vFront = V2.occluders.map(o => o.mask);
-  }
-  if (cv2) { L.turn.bodies = `turn-bodies-chair-${cv2}.webp`; files.push(`chair-overlay-${cv2}-dusk.webp`, `chair-overlay-${cv2}-night.webp`); }
-  D.variant = { ...VARIANT };
-  return { p: Promise.all([...files, ...vOld.map(m => m + '-mask.png')].map(n => img(n))).then(a => { // still loading, beside the plates
-    if (lv) vOver = { dusk: a[0], night: a[1] };
-    if (cv2) vChair = { dusk: a[lv ? 2 : 0], night: a[lv ? 3 : 1] };
-    vOld.forEach((m, i) => { vOldM[m] = a[files.length + i]; });
-  }) };
-}
-// an option's plate, composed once at the plate's own size and kept: the room with the new chairs (nc false), or the chair-less pass with the
-// lounge furniture back in front (nc true). One picture, so the night layer's alpha fades it as a whole (layered draws would leak at 1 - n)
-const vPlate = new WeakMap();
-function composed(P2, im, tk, nc) {
-  let m = vPlate.get(P2); if (!m) vPlate.set(P2, m = {}); if (m[+nc]) return m[+nc];
-  const s = P2.width / PW, c = mk(P2.width, P2.height), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(P2, 0, 0); g.setTransform(s, 0, 0, s, 0, 0);
-  if (nc) { for (const st of seats) if (st.nc) { const [ax, ay, w, h, x, y] = st.nc; g.drawImage(im, ax, ay, w, h, x, y, w / 2, h / 2); } lngRedraw(g, P2, [...vOld, ...vFront]); }
-  else { g.drawImage(vChair[tk], 0, 0, PW, PH); lngRedraw(g, P2, vFront); }
-  return m[+nc] = c;
-}
-function lngRedraw(g, P2, names) { // the plate again, cut by each mask, at plate coordinates (g carries the transform and alpha)
-  const s = P2.width / PW;
-  for (const n of names) {
-    const [x0, y0, x1, y1] = L.masks[n], X = x0 * PW, Y = y0 * PH, W = (x1 - x0) * PW, H = (y1 - y0) * PH, c = mk(W * s, H * s), cg = c.getContext('2d');
-    cg.drawImage(P2, X * s, Y * s, W * s, H * s, 0, 0, c.width, c.height); cg.globalCompositeOperation = 'destination-in'; cg.drawImage(masks[n] || vOldM[n], 0, 0, c.width, c.height);
-    g.drawImage(c, X, Y, W, H); free(c);
-  }
-}
-function withVariant(im, key) { // the plate with the lounge option painted in, at the plate's own size (the overlay is decoded once and kept)
-  if (!vOver) return im;
-  const c = mk(im.width, im.height), g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
-  g.drawImage(im, 0, 0); g.drawImage(vOver[key], 0, 0, c.width, c.height);
-  return c;
 }
 
 // ---------- static sprites built once: floor shadow, paper note ----------
@@ -198,7 +137,7 @@ function wantHi() { return cv.width > 2600 || cv.height > 1460; }
 function maybeHi() {
   if (!plates || plates.hi || hiLoading || !wantHi()) return;
   hiLoading = true;
-  Promise.all([img('plate-dusk-hi.webp'), img('plate-night-hi.webp')]).then(([d, n]) => { plates.hi = { dusk: withVariant(d, 'dusk'), night: withVariant(n, 'night') }; baseKey = ''; }).catch(() => {});
+  Promise.all([img('plate-dusk-hi.webp'), img('plate-night-hi.webp')]).then(([d, n]) => { plates.hi = { dusk: d, night: n }; baseKey = ''; }).catch(() => {});
 }
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -247,7 +186,7 @@ function paintBase(g, n, G, nc) { // the plate + grade + bloom pipeline; nc = al
   const PS = plates.hi && wantHi() ? plates.hi : plates; D.plates = PS === plates ? 'lo' : 'hi';
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#1c1622'; g.fillRect(0, 0, cv.width, cv.height);
   g.setTransform(k, 0, 0, k, offX, offY); g.imageSmoothingQuality = 'high';
-  const layer = (P2, im) => { const tk = P2 === PS.night ? 'night' : 'dusk', v = nc ? vOver : vChair; g.drawImage(v ? composed(P2, im, tk, nc) : P2, 0, 0, PW, PH); const er = erasers[tk]; for (const e of er) g.drawImage(e.c, e.x, e.y, e.w, e.h); if (nc && !v) for (const s of seats) if (s.nc) { const [ax, ay, w, h, x, y] = s.nc; g.drawImage(im, ax, ay, w, h, x, y, w / 2, h / 2); } };
+  const layer = (P2, im) => { g.drawImage(P2, 0, 0, PW, PH); const er = erasers[P2 === PS.night ? 'night' : 'dusk']; for (const e of er) g.drawImage(e.c, e.x, e.y, e.w, e.h); if (nc) for (const s of seats) if (s.nc) { const [ax, ay, w, h, x, y] = s.nc; g.drawImage(im, ax, ay, w, h, x, y, w / 2, h / 2); } };
   if (n < 1) layer(PS.dusk, nochair.dusk);
   if (n > 0) { g.globalAlpha = n; layer(PS.night, nochair.night); g.globalAlpha = 1; }
   // grade: warm/cool wash; midday cools and lifts the golden-hour plate
@@ -284,14 +223,7 @@ function rebuildBase(h) {
   const nb = mk(cv.width, cv.height); paintBase(nb.getContext('2d'), n, G, true);
   for (const s of seats) if (s.nc) {
     const [ax, ay, w, h2, x, y] = s.nc, X = offX + x * k, Y = offY + y * k, W = w / 2 * k, H = h2 / 2 * k, bx = Math.floor(X), by = Math.floor(Y), c = mk(W + 2, H + 2), g = c.getContext('2d');
-    g.drawImage(nb, -bx, -by); g.globalCompositeOperation = 'destination-in';
-    if (vChair) { // a chair option: the patch must also hide the new chair where it is wider or taller than the old one (only this seat's share of the rect)
-      const m = mk(c.width, c.height), mg = m.getContext('2d'), [x0, x1] = s.ncX, S = vChair.dusk.width / PW;
-      mg.drawImage(nochair.dusk, ax, ay, w, h2, X - bx, Y - by, W, H);
-      mg.beginPath(); mg.rect(offX + x0 * k - bx, Y - by, (x1 - x0) * k, H); mg.clip();
-      mg.drawImage(vChair.dusk, x * S, y * S, w / 2 * S, h2 / 2 * S, X - bx, Y - by, W, H);
-      g.drawImage(m, 0, 0); free(m);
-    } else g.drawImage(nochair.dusk, ax, ay, w, h2, X - bx, Y - by, W, H);
+    g.drawImage(nb, -bx, -by); g.globalCompositeOperation = 'destination-in'; g.drawImage(nochair.dusk, ax, ay, w, h2, X - bx, Y - by, W, H);
     s.ncP = { c, x: bx, y: by };
   }
   free(nb); // a full-screen scratch canvas
@@ -320,10 +252,15 @@ function assign(bots) {
     if (free) free.bot = b; else homeless.push(b);
   }
   const reserved = s => s.desk.bots[s.idx] != null && live.some(x => x.num === s.desk.bots[s.idx]);
+  // Shopper (11) and any new parent bot with no desk sit in the lounge bags. Dashboards stays on bag-b.
+  // If all 3 bags are taken, extras stand nearby. Spare desk seats stay free for bots assigned to them.
+  const bagSeats = seats.filter(s => s.bag);
+  const bagOf = prefer => bagSeats.find(s => !s.bot && prefer && s.bag.id === prefer) || bagSeats.find(s => !s.bot);
   for (const b of homeless) {
-    // no desk of its own: a kitchen home (spare desk seats stay free for bots that are assigned to them)
-    const s = standing.find(s => !s.bot);
-    if (s) s.bot = b; else { const i = standing.length, [x, y, node] = KITCHEN_HOMES[i % KITCHEN_HOMES.length], s2 = kitchenHome([x + 28 * Math.floor(i / KITCHEN_HOMES.length), y, node], i); s2.bot = b; standing.push(s2); }
+    const s = bagOf(isDash(b) ? 'bag-b' : null);
+    if (s) { s.bot = b; continue; }
+    const st = standing.find(s => !s.bot);
+    if (st) st.bot = b; else { const i = standing.length, [x, y, node] = KITCHEN_HOMES[i % KITCHEN_HOMES.length], s2 = kitchenHome([x + 28 * Math.floor(i / KITCHEN_HOMES.length), y, node], i); s2.bot = b; standing.push(s2); }
   }
   const pins = BOTS.spriteByNum, used = new Set(Object.values(pins)), spriteOf = new Map(); // pinned rows are kept for good, whatever the seed says
   const nBase = L.baseSprites; // Dashboards has her own art (the last sprite), everyone else draws from the base set
@@ -335,7 +272,7 @@ function assign(bots) {
     if (!w) { w = newWorker(s.bot); workers.set(s.bot.id, w); }
     if (w.seat && w.seat !== s) w.walk = null;
     w.bot = s.bot; w.seat = s; w.sprite = spriteOf.get(s.bot.id); w.label = labelText(s.bot);
-    w.b = s.roam ? { ...behaviorOf(s.bot.num), ...LOITER } : behaviorOf(s.bot.num);
+    w.b = (s.roam || s.bag) ? { ...behaviorOf(s.bot.num), ...LOITER } : behaviorOf(s.bot.num);
     if (s.roam && w.tripT > w.b.tripEvery[1]) w.tripT = span(...w.b.tripEvery); // the desk bots' first-break delay is minutes; kitchen bots get going in seconds
   }
   wl.length = 0; for (const w of workers.values()) wl.push(w);
@@ -370,6 +307,7 @@ function roster(bots) {
 const isDash = b => String(b.id).startsWith(BOTS.loungeBotIdPrefix); // bot14 Dashboards lives in the lounge
 // kitchen homes for bots without a desk: [x, floor y, nearest walking node], in plate px. A sixth bot reuses the first spot, shifted aside.
 const KITCHEN_HOMES = [[196, 600, 7], [290, 698, 12], [204, 656, 8], [170, 694, 11], [232, 578, 0]];
+const LOUNGE_STAND = [[350, 698, 15], [250, 700, 12], [430, 690, 16]]; // beside the lounge when all 3 bags are taken
 function kitchenHome([x, y, node], i) {
   const hu = hAt(y);
   return { x, top: y - hu * 1.45, h: hu * 1.45, clip: y, base: y, feet: [x, y], node, chair: null, desk: { id: 'kitchen', label: 'Kitchen', accent: '#e6b07a', seats: [] }, idx: i, roam: true, bot: null };
@@ -951,6 +889,20 @@ function stepHang(w, g, dt) {
 }
 const dogNear = g => dogs.filter(d => d.pose !== 'curl' && d.y > 590 && d.x > 60 && d.x < 480).sort((a, b) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y))[0];
 let ambT = 0, coffeeT = 25 + rnd() * 45; // coffeeT: the first coffee run comes within about a minute of opening the page
+let loungeVisitT = 8 + rnd() * 10; // David, round 13: 1–2 other desk bots sit in the lounge at least once a minute
+function loungeVisit() {
+  const carrier = BK.box && bookCarrier();
+  const ok = wl.filter(w => !w.walk && !w.seat.stand && !w.seat.bag && !w.seat.roam && !isDash(w.bot) && !w.chatting && w !== carrier && w.bot.status !== 'error' && !visiting(w) && w.pose.b === 0 && w.pose.dur === 0);
+  if (!ok.length || !freeWalkers()) return false;
+  const w = ok[(rnd() * ok.length) | 0];
+  const taken = sp => wl.some(o => o.seat.bag === sp && !o.walk) || spotTaken(sp);
+  const bags = lng.bags.filter(b => !taken(b));
+  const spots = lng.spots.filter(s => !spotTaken(s));
+  const list = bags.length && rnd() < 0.8 ? bags : spots.length ? spots : bags;
+  if (!list.length) return false;
+  if (!startTrip(w, true, list[(rnd() * list.length) | 0].id)) return false;
+  w.walk.trip.visit = true; return true;
+}
 // a coffee run: one desk bot, chosen at random (not only the quiet ones), walks to the machine, pulls a coffee and carries it back (COFFEE)
 function coffeeRun() {
   const spot = lng && lng.spots.find(s => s.id === 'coffee'); if (!spot || spotTaken(spot) || kitTask() || !freeWalkers()) return false;
@@ -974,7 +926,7 @@ function stepAmbient(dt) {
   for (let i = 0; i < wl.length; i++) {
     const w = wl[i], g = w.walk;
     // Dashboards keeps roaming even while her status is working (laptop life in the kitchen)
-    if (g && g.trip) { if (!isDash(w.bot) && !w.seat.roam) away++; if ((busy(w) && !isDash(w.bot) && !w.seat.roam || !QUIET.has(w.bot.id)) && !g.force && !g.trip.coffee && (g.phase === 'rise' || g.phase === 'stand' || g.phase === 'go' || (g.phase === 'hang' || g.phase === 'petting') && freeWalkers())) recall(w); }
+    if (g && g.trip) { if (!isDash(w.bot) && !w.seat.roam) away++; if ((busy(w) && !isDash(w.bot) && !w.seat.roam || !QUIET.has(w.bot.id)) && !g.force && !g.trip.coffee && !g.trip.visit && (g.phase === 'rise' || g.phase === 'stand' || g.phase === 'go' || (g.phase === 'hang' || g.phase === 'petting') && freeWalkers())) recall(w); }
   }
   const carrier = BK.box && bookCarrier();
   for (let i = 0; i < wl.length; i++) {
@@ -990,6 +942,11 @@ function stepAmbient(dt) {
     else if (away < Math.min(3, wl.length - 1) && startTrip(w)) away++;
   }
   if ((coffeeT -= dt) <= 0) { coffeeT = span(...COFFEE.every); if (!coffeeRun()) coffeeT = 15 + rnd() * 20; } // a run that cannot start now tries again soon
+  if ((loungeVisitT -= dt) <= 0) { // at least one or two desk bots drop by the lounge every minute, then walk back
+    const n = rnd() < 0.55 ? 2 : 1; let started = 0;
+    for (let i = 0; i < n; i++) if (loungeVisit()) started++;
+    loungeVisitT = started ? 25 + rnd() * 20 : 8 + rnd() * 8;
+  }
   if ((ambT -= dt) <= 0) {
     ambT = 0.25;
     D.ambient = { away: wl.filter(w => w.walk?.trip).map(w => w.bot.name), lounge: wl.filter(w => w.walk?.phase === 'hang' || w.walk?.phase === 'petting').map(w => w.bot.name), onBag: wl.filter(w => w.walk?.sitK > 0.9).map(w => w.bot.name) };
@@ -1254,7 +1211,7 @@ let dog = null, dogs = [], zSpr = null; // `dog` is the one being stepped; outsi
 // Round 6 (David, 2026-11-19): two dog beds under the lounge table (layout lounge.beds, drawn into the room picture). Some naps (DOG.bedNap)
 // are taken there, curled up; a dog on its bed sorts just behind the table, so the table's legs and top stand in front of it.
 let beds = [];
-const bedKey = () => (occluders.find(o => o.mask === 'table' || /^lng-[a-d]-table$/.test(o.mask))?.depth ?? 652) - 0.5; // lng-*: a lounge option's table
+const bedKey = () => (occluders.find(o => o.mask === 'table')?.depth ?? 652) - 0.5;
 function newDog(start, im) {
   const N = nav, adj = dogAdj();
   return { im, N, adj, fr: L.corgi.frames, x: N[start][0], y: N[start][1], node: start, path: [], mood: 'nap', pose: DEMO ? 'sit' : 'sleep', t: DEMO ? 1.5 : 5 + rnd() * 6, face: 1, fs: 1, ph: 0, v: 0, pace: 1, seq: [], by: null, zoom: 0 };
@@ -1988,7 +1945,7 @@ function setQuality(lv, now) {
 // back from lite to the full picture (a computer that had only been paused): the full-size room pictures and pose sheets come back
 function unshrink() {
   Promise.all([img('plate-dusk.webp'), img('plate-night.webp'), img(L.turn.bodies), img(L.turn.heads)])
-    .then(([d, n, b, h]) => { if (qual.lite) return; plates = { dusk: withVariant(d, 'dusk'), night: withVariant(n, 'night') }; turnB = b; turnH = h; ATL = 1; baseKey = ''; hiLoading = false; maybeHi(); }).catch(() => {});
+    .then(([d, n, b, h]) => { if (qual.lite) return; plates = { dusk: d, night: n }; turnB = b; turnH = h; ATL = 1; baseKey = ''; hiLoading = false; maybeHi(); }).catch(() => {});
 }
 // lite draws at most 1280 wide, so the 2560-wide room pictures and the pose sheets only cost memory at full size there.
 // Shrinks them once (about 42 MB less on a TV); the originals are released. A TV stays in lite; a computer that only fell into lite

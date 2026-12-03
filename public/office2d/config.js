@@ -4,7 +4,7 @@
 // The live version (David, 2026-12-01). Shown as the bare number in small type inside the bookcase clock, above the A / P,
 // and in /published.json "version".
 // Every change that reaches the live site raises it and adds an entry at the top of CHANGELOG.md (rules: AGENTS.md, "Versions").
-export const VERSION = '1.1';
+export const VERSION = '1.2';
 
 // ↻ button on the live site: rings a GitHub workflow that the publisher watches (see main.js setupPagesRefresh).
 // waitSeconds: how long the button watches /published.json (awake computer 2-4 min; asleep, the workflow wakes it after 5 min).
