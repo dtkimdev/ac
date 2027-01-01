@@ -270,7 +270,7 @@ The music button's track: David's own file, used with the creator's permission. 
 
 | file | what it is | size |
 |---|---|---|
-| `ac-music.mp3` | Lofi Trance Mix by Velvet Vinyl (background music) |  |
+| `ac-music.mp3` | AC Music (background music, 1 h 43 min, loops) |  |
 
 ### props/ — Extra room items
 

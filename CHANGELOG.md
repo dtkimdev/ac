@@ -8,8 +8,9 @@ The live number is `VERSION` in `public/office2d/config.js`; `/published.json` s
 - What: a dark carpet with a quiet circuit pattern replaces the sage and rust rug.
 - What: every bot has one size for its place in the room, in every pose and direction; heads and scarves no longer jump when a bot turns, stands up, sits down or walks.
 - What: the football board is 20% bigger; it shows `Mon 1/4` and `4:25` (no AM / PM) in letters that fill it.
+- What: new background music ("AC Music", 1 h 43 min, loops); the old track is gone.
 - What: desks, chairs, monitors and the lounge are drawn from settings. Bot Deck's City tab on David's PC chooses who is shown, seats, characters, outfit colours, desk designs, light strips, carpet, table and board.
-- Files: public/office2d/{main,config,banner,office,office-settings,furniture,lounge,chess}.js, public/office2d/art (empty-room plates, bots/lounge, props/chair.png, props/lounge-props.webp, turning sheets cleaned, layout.json, pack.json; old chair patches and furniture masks removed), portable/art/{scene.js,run-scene.js,lounge_bodies.py}, portable/{test-chess,test-motion}.js, AGENTS.md
+- Files: public/office2d/{main,config,banner,office,office-settings,furniture,lounge,chess}.js, public/office2d/index.html, public/audio.js, public/gallery/items.json, public/office2d/art (music/ac-music.mp3, empty-room plates, bots/lounge, props/chair.png, props/lounge-props.webp, turning sheets cleaned, layout.json, pack.json; old chair patches and furniture masks removed), portable/art/{scene.js,run-scene.js,lounge_bodies.py}, portable/{test-chess,test-motion}.js, AGENTS.md
 - Checks: test-chess PASS (published move counts, full games); test-motion PASS (0 jumps); art-pack check PASS; lite mode PASS on DPro; real TV NOT VERIFIED
 
 ## v1.2 · 2026-12-03 · 14. Dashboards

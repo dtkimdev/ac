@@ -105,12 +105,13 @@ const synth = {
     const buf = await c.startRendering(); ctx = keep[0]; nextT = keep[1]; bar = keep[2]; return buf;
   },
 };
-// The button (David, 2026-11-11): plays David's track (office2d/art/music/ac-music.mp3, used with the creator's permission, credited in the label)
+// The button (David, 2026-11-11): plays David's track (office2d/art/music/ac-music.mp3; v1.3: "AC Music", 1 h 43 min, David's file of 2027-01-01: one full round of the mix, cut where it repeats itself)
 // on an endless loop with no gap: two players take turns, the next one fading in from the start while the current one fades out over
 // its last seconds. No video and no pop-up; a small line of text above the button names the track while it plays. If the file cannot
 // play, the generated lofi above plays instead.
 // The file and its title come from the art pack (office2d/art/music, listed in art/pack.json): swap the file there and it goes live.
-const TRACK = { file: 'ac-music.mp3', name: 'Lofi Trance Mix · Velvet Vinyl', vol: 0.6, fade: 7,
+const TRACK = { file: 'ac-music.mp3', name: 'AC Music', vol: 0.5, fade: 1.5, // fade: short, because the file ends exactly where its first bar comes round again
+ 
   get src() { const art = window.AC && AC.art; return art ? art.url(this.file) : (window.AC_STATIC ? '' : '/') + 'office2d/art/music/' + this.file + '?v=1'; },
   get title() { const art = window.AC && AC.art; return (art && art.title(this.file)) || this.name; } };
 let label = null, players = null, cur = 0, ticker = null, failed = false, failWhy = "";
@@ -120,7 +121,7 @@ function showLabel(on, text) {
     document.body.appendChild(label); }
   label.textContent = '♪ ' + text; label.style.opacity = on ? '.85' : '0';
 }
-function player() { const a = new Audio(); a.preload = 'auto'; a.src = TRACK.src; a.volume = 0; a.target = 0; a.rate = 1; a.addEventListener('error', fail); a.addEventListener('ended', () => { if (a === players[cur] && AC.music.on) swap(); }); return a; }
+function player(i) { const a = new Audio(); a.preload = i ? 'none' : 'auto'; /* the second player loads only near the end (musicTick): the file is long */ a.src = TRACK.src; a.volume = 0; a.target = 0; a.rate = 1; a.addEventListener('error', fail); a.addEventListener('ended', () => { if (a === players[cur] && AC.music.on) swap(); }); return a; }
 function fade(a, to, sec) { a.target = to; a.rate = Math.abs(to - a.volume) / Math.max(0.05, sec); }
 function swap() { // the next player starts from the top and fades in while this one fades out
   const a = players[cur], b = players[cur ^ 1]; cur ^= 1;
@@ -130,7 +131,8 @@ function musicTick() { // 20 times a second: volume ramps, and the hand-over nea
   if (!players) return;
   for (const a of players) { if (a.volume !== a.target) { const d = a.target - a.volume, st = a.rate * 0.05; a.volume = Math.abs(d) <= st ? a.target : Math.max(0, Math.min(1, a.volume + Math.sign(d) * st)); }
     if (a.volume === 0 && a.target === 0 && !a.paused && !a.seeking) a.pause(); }
-  const a = players[cur]; if (AC.music.on && a.duration && !a.paused && a.currentTime >= a.duration - TRACK.fade - 0.3) swap();
+  const a = players[cur], b = players[cur ^ 1]; if (AC.music.on && a.duration && !a.paused && b.preload !== 'auto' && a.currentTime >= a.duration - 45) { b.preload = 'auto'; b.load(); }
+  if (AC.music.on && a.duration && !a.paused && a.currentTime >= a.duration - TRACK.fade - 0.3) swap();
 }
 // AbortError: a start interrupted by pressing the button again, not a broken file
 function fail(e) { if (failed || (e && e.name === 'AbortError')) return; failed = true; failWhy = String(e && (e.message || e.type) || e); if (players) for (const a of players) a.pause(); if (AC.music.on) { if (!synth.on) synth.toggle(); showLabel(true, SYNTH_NAME); } }
@@ -140,7 +142,7 @@ AC.music = {
   toggle() {
     this.on = !this.on;
     if (failed) { if (synth.on !== this.on) synth.toggle(); showLabel(this.on, SYNTH_NAME); return this.on; }
-    if (!players) { players = [player(), player()]; ticker = setInterval(musicTick, 50); }
+    if (!players) { players = [player(0), player(1)]; ticker = setInterval(musicTick, 50); }
     const a = players[cur];
     if (this.on) { fade(a, TRACK.vol, 1.5); a.play().catch(fail); showLabel(true, TRACK.title); } // the fade target first: the ticker pauses a player that is meant to be silent
     else { for (const p of players) fade(p, 0, 0.8); showLabel(false, TRACK.title); }

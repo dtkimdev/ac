@@ -513,8 +513,8 @@
       "edit": "Replace the file and keep its name. If the title changes, change \"title\" here. Only use music David has the rights to.",
       "files": {
         "ac-music.mp3": {
-          "label": "Lofi Trance Mix by Velvet Vinyl (background music)",
-          "title": "Lofi Trance Mix · Velvet Vinyl"
+          "label": "AC Music (background music, 1 h 43 min, loops)",
+          "title": "AC Music"
         }
       }
     },

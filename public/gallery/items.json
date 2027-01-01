@@ -4849,7 +4849,7 @@
    "notes": "About 19 MB: the gallery does not download it unless you press play.",
    "id": "S01",
    "section": "S",
-   "name": "Music: Lofi Trance Mix · Velvet Vinyl",
+   "name": "Music: AC Music",
    "kind": "file",
    "where": "music/ac-music.mp3 (title in pack.json), ../audio.js#TRACK",
    "what": "The music button’s track, looped with a 7-second crossfade. There is no picture.",
