@@ -10,6 +10,9 @@ import { inpaint } from './inpaint.js';
 import { img, canvas, ctx, poly, bitmap, dilate, fill } from './room.js';
 
 const PW = 1280, PH = 720, S = 3;
+// v1.3 (Claude, 2027-01-01): `bare` (run-scene.js --bare) builds the room without desks, monitors, chairs and lounge. The viewer draws those
+// itself from its settings (public/office2d/furniture.js, office.js), so seats, desks, carpet and the lounge can change without new pictures.
+const BARE = () => !!window.__sceneBare;
 const VP = [640, 330], BOARD = 15;
 // the left wall in perspective (round 5, David 2026-11-19): the nook (wainscot, bookcase, kitchen) is drawn front-on as before, then laid
 // onto a side wall that runs to the same vanishing point as the right wall. Source x (front-on, plate px) at depth z = 1 + x / ds lands at
@@ -94,9 +97,12 @@ export async function run(base, orig, assets, src = assets, art = '/scene-art/')
     for (let y = 470; y < 716; y += 2) for (let x = 0; x < PW; x += 2) { const o = ((y * S) * W3 + x * S) * 4; if (sampleM[o + 3] < 128) continue; const r = D0[o], g = D0[o + 1], b = D0[o + 2]; if (r < g * 1.25 || r < 30) continue; pts.push([x, y, r, g, b]); }
     const lv = pts.map(p => lum(p[2], p[3], p[4])).sort((a, b) => a - b), med = lv[lv.length >> 1];
     const use = pts.filter(p => { const l = lum(p[2], p[3], p[4]); return l > med * 0.55 && l < med * 1.5; });
-    const nb = basis(0, 0).length, coef = [2, 3, 4].map(ch => { const A = Array.from({ length: nb }, () => new Float64Array(nb)), b = new Float64Array(nb);
-      for (const p of use) { const f = basis(p[0], p[1]); for (let r = 0; r < nb; r++) { b[r] += f[r] * p[ch]; for (let c = 0; c < nb; c++) A[r][c] += f[r] * f[c]; } }
+    // v1.3: a light pool may only brighten. Where the painted floor gave too few samples a pool came out negative: a black blotch by the lounge
+    const nb = basis(0, 0).length; let off = new Set(), coef;
+    for (;;) { coef = [2, 3, 4].map(ch => { const A = Array.from({ length: nb }, () => new Float64Array(nb)), b = new Float64Array(nb);
+      for (const p of use) { const f = basis(p[0], p[1]); for (const i of off) f[i] = 0; for (let r = 0; r < nb; r++) { b[r] += f[r] * p[ch]; for (let c = 0; c < nb; c++) A[r][c] += f[r] * f[c]; } }
       for (let r = 0; r < nb; r++) A[r][r] += 2e-3 * use.length; return solve(A, b); });
+      const neg = LIGHTS.map((_, i) => nb - LIGHTS.length + i).filter(i => !off.has(i) && lum(coef[0][i], coef[1][i], coef[2][i]) < 0); if (!neg.length) break; neg.forEach(i => off.add(i)); }
     const c = hi[k], g = ctx(c), id = g.getImageData(0, 0, W3, H3), D = id.data;
     for (let Y = 470 * S; Y < 717 * S; Y++) for (let X = 0; X < W3; X++) {
       const o = (Y * W3 + X) * 4; if (floorM[o + 3] < 128) continue;
@@ -122,8 +128,8 @@ export async function run(base, orig, assets, src = assets, art = '/scene-art/')
   const KL = { dusk: await img(art + 'kitchen2-dusk.png'), night: await img(art + 'kitchen2-night.png') }, BK = { dusk: await img(art + 'bookcase-dusk.png'), night: await img(art + 'bookcase-night.png') };
   // round 5: the wainscot and panel run along the left wall from the picture's edge (behind the bookcase); round 6: they end at the coffee
   // stand's far end (WEND), and the window shows on past it to the corner (XC)
-  const BOARD_RECT = [118, 411, 104, 49]; // the kitchen menu board, front-on (source) px: x, y, w, h
-  const WEND = 236, WS = { x0: 0, x1: WEND, x2: WEND, wall: 398, top: 464, sill: 469, base: 567 };
+  const BOARD_RECT = [115, 398.5, 125, 59]; // the kitchen menu board, front-on (source) px: x, y, w, h
+  const WEND = 244, WS = { x0: 0, x1: WEND, x2: WEND, wall: 385, top: 464, sill: 469, base: 567 };
   // round 6: the parts that stand out from the wall: source boxes [x0, y0, x1, y1], the columns of the kitchen picture each one is cut from
   // (image px), and the colour of its side faces (sampled from the pictures: dusk, night)
   const PARTS = {
@@ -159,8 +165,8 @@ export async function run(base, orig, assets, src = assets, art = '/scene-art/')
     const mb = BOARD_RECT; g.fillStyle = krgb(Wd, 0.35); g.fillRect(mb[0] - 2, mb[1] - 2, mb[2] + 4, mb[3] + 4); g.fillStyle = '#1d211f'; g.fillRect(mb[0], mb[1], mb[2], mb[3]);
     g.fillStyle = 'rgba(240,236,224,.035)'; g.fillRect(mb[0] + 3, mb[1] + 4, mb[2] - 9, mb[3] - 10); // old chalk, wiped
     g.fillStyle = krgb(Wd, 0.5); g.fillRect(mb[0] - 2, mb[1] + mb[3] + 1, mb[2] + 4, 1.4); // chalk ledge
-    g.strokeStyle = 'rgba(30,20,12,.8)'; g.lineWidth = 0.5; g.beginPath(); for (let x = WS.x0; x <= WS.x2; x += 1) { const y = WS.wall + 5 + 3.2 * Math.abs(Math.sin((x - WS.x0) / 26 * Math.PI)); x === WS.x0 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke();
-    for (let x = WS.x0 + 13; x < WS.x2; x += 26) { const y = WS.wall + 8.2; const gl = g.createRadialGradient(x, y + 1, 0, x, y + 1, 9); gl.addColorStop(0, `rgba(255,190,110,${nt ? 0.5 : 0.35})`); gl.addColorStop(1, 'rgba(255,190,110,0)'); g.fillStyle = gl; g.fillRect(x - 9, y - 8, 18, 18); g.fillStyle = '#ffe2a8'; g.beginPath(); g.ellipse(x, y + 1.2, 1.3, 1.8, 0, 0, 7); g.fill(); g.fillStyle = '#3a2a1a'; g.fillRect(x - 0.8, y - 1.2, 1.6, 1.2); }
+    g.strokeStyle = 'rgba(30,20,12,.8)'; g.lineWidth = 0.5; g.beginPath(); for (let x = WS.x0; x <= WS.x2; x += 1) { const y = WS.wall + 3 + 3.2 * Math.abs(Math.sin((x - WS.x0) / 26 * Math.PI)); x === WS.x0 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke();
+    for (let x = WS.x0 + 13; x < WS.x2; x += 26) { const y = WS.wall + 6.2; const gl = g.createRadialGradient(x, y + 1, 0, x, y + 1, 9); gl.addColorStop(0, `rgba(255,190,110,${nt ? 0.5 : 0.35})`); gl.addColorStop(1, 'rgba(255,190,110,0)'); g.fillStyle = gl; g.fillRect(x - 9, y - 8, 18, 18); g.fillStyle = '#ffe2a8'; g.beginPath(); g.ellipse(x, y + 1.2, 1.3, 1.8, 0, 0, 7); g.fill(); g.fillStyle = '#3a2a1a'; g.fillRect(x - 0.8, y - 1.2, 1.6, 1.2); }
     // round 6: the wall's end by the stand: a walnut edge trim that catches the window light
     g.fillStyle = krgb(p.top, 0.7); g.fillRect(WS.x1 - 2.4, WS.wall - 3, 2.4, WS.base - WS.wall + 3); g.fillStyle = nt ? 'rgba(170,185,235,.4)' : 'rgba(255,210,160,.5)'; g.fillRect(WS.x1 - 0.9, WS.wall - 3, 0.9, WS.base - WS.wall + 3);
     g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(WS.x1 - 3.2, WS.wall - 3, 0.8, WS.base - WS.wall + 3);
@@ -313,7 +319,8 @@ export async function run(base, orig, assets, src = assets, art = '/scene-art/')
       const ft = g.createRadialGradient(lx + leg / 2, yfl, 0, lx + leg / 2, yfl, leg * 1.8); ft.addColorStop(0, 'rgba(6,3,2,.55)'); ft.addColorStop(1, 'rgba(6,3,2,0)'); g.fillStyle = ft; g.beginPath(); g.ellipse(lx + leg / 2, yfl, leg * 1.8, leg * 0.6, 0, 0, 7); g.fill();
     }
   };
-  for (const k of ['dusk', 'night']) { const g = ctx(hi[k]); g.save(); g.setTransform(S, 0, 0, S, 0, 0); for (const id of ['video', 'sbp', 'housekeeping', 'boss', 'numbers']) drawDesk(g, DESKS[id], pal[k]); g.restore(); }
+  window.__scenePal = pal;
+  if (!BARE()) for (const k of ['dusk', 'night']) { const g = ctx(hi[k]); g.save(); g.setTransform(S, 0, 0, S, 0, 0); for (const id of ['video', 'sbp', 'housekeeping', 'boss', 'numbers']) drawDesk(g, DESKS[id], pal[k]); g.restore(); }
   log.push('desks');
 
   // ---- 4. monitors: the screens' bezels copied from the painted ones; neck and foot drawn on the new tops ----
@@ -321,6 +328,7 @@ export async function run(base, orig, assets, src = assets, art = '/scene-art/')
   // round 2 (David, 2026-11-12): every monitor frame drawn new around the exact screen the viewer animates (no painted bezels copied any more):
   // a slim charcoal bezel with rounded corners, dark glass, a lit top edge, a neck and a foot on the desk top
   const pasteMon = (k, q, dx, D) => {
+    if (BARE()) return;
     q = q.map(([x, y]) => [x + dx, y]);
     const xs = q.map(p => p[0]), ys = q.map(p => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, qb = Math.max(q[2][1], q[3][1]), wq = Math.max(...xs) - Math.min(...xs), p = pal[k], nt = k === 'night';
     const c0 = [xs.reduce((s, v) => s + v, 0) / 4, ys.reduce((s, v) => s + v, 0) / 4], e = 0.55 + wq * 0.008; // very thin bezel (David, 2026-11-19)
@@ -357,7 +365,7 @@ export async function run(base, orig, assets, src = assets, art = '/scene-art/')
       quadsOut[d.id] = d.mon.at.map(cx => src.map(([x, y]) => [x + cx - scx, y])); for (const k of ['dusk', 'night']) for (const cx of d.mon.at) pasteMon(k, src, cx - scx, D); }
   }
   // a slim keyboard in front of every seat
-  for (const k of ['dusk', 'night']) { const g = ctx(hi[k]); g.save(); g.setTransform(S, 0, 0, S, 0, 0);
+  if (!BARE()) for (const k of ['dusk', 'night']) { const g = ctx(hi[k]); g.save(); g.setTransform(S, 0, 0, S, 0, 0);
     for (const d of PLAN) { const D = DESKS[d.id], kh = Math.max(1.5, (D.yf - D.yb) * 0.14), ky = D.yb + (D.yf - D.yb) * 0.55, kw = (D.yfl - D.ye) * 0.55;
       for (const [x] of d.seats) { g.fillStyle = 'rgba(14,15,19,.95)'; g.beginPath(); g.roundRect(x - kw / 2, ky, kw, kh, 1); g.fill(); g.fillStyle = 'rgba(160,170,190,.12)'; g.fillRect(x - kw / 2 + 1, ky, kw - 2, Math.max(0.6, kh * 0.3)); } }
     g.restore(); }
@@ -377,7 +385,8 @@ export async function run(base, orig, assets, src = assets, art = '/scene-art/')
     const back = CH.back.map(([u, v]) => [x + (u - CH.cx) * ts, base + (v - CH.floor) * ts]);
     const at = [x - CH.cx * ts, base - CH.floor * ts, CH.cell[0] * ts, CH.cell[1] * ts];
     const parts = g => { g.drawImage(chairImg, at[0], at[1], at[2], at[3]); g.beginPath(); g.ellipse(x - 4 * ts, base - 3 * ts, 52 * ts, 9 * ts, 0, 0, 7); g.fill(); };
-    for (const k of ['dusk', 'night']) {
+    window.__sceneTint = tint;
+    if (!BARE()) for (const k of ['dusk', 'night']) {
       const g = ctx(hi[k]); g.save(); g.setTransform(S, 0, 0, S, 0, 0);
       g.fillStyle = 'rgba(6,3,2,.42)'; g.beginPath(); g.ellipse(x - 4 * ts, base - 3 * ts, 50 * ts, 8 * ts, 0, 0, 7); g.fill(); // its shadow
       const c = canvas(Math.ceil(at[2] * S), Math.ceil(at[3] * S)), cg = ctx(c); cg.drawImage(chairImg, 0, 0, c.width, c.height);
@@ -429,7 +438,7 @@ export async function run(base, orig, assets, src = assets, art = '/scene-art/')
       else g.drawImage(q[k], Math.round(x0 * S), Math.round(y0 * S)); }
     g.restore();
   };
-  if (!window.__sceneNoLounge) for (const k of ['dusk', 'night']) drawLounge(ctx(hi[k]), k); // run-scene.js --no-lounge: clean floor for new lounge designs
+  if (!window.__sceneNoLounge && !BARE()) for (const k of ['dusk', 'night']) drawLounge(ctx(hi[k]), k); // run-scene.js --no-lounge: clean floor for new lounge designs
   const bagMasks = {}; for (const nm of ['bag-r', 'bag-b', 'bag-m', 'table']) { const r = L.masks[nm], w = Math.round((r[2] - r[0]) * PW * 2), h = Math.round((r[3] - r[1]) * PH * 2), m = canvas(w, h), mg = ctx(m), q = LG[nm];
     mg.setTransform(2, 0, 0, 2, -r[0] * PW * 2, -r[1] * PH * 2); mg.drawImage(q.dusk, q.rect[0], q.rect[1], q.dusk.width / S, q.dusk.height / S); bagMasks[nm + '-mask.png'] = m.toDataURL('image/png'); }
   log.push('lounge');

@@ -9,9 +9,12 @@ import { SW, SH, WW, WH, THEME_KINDS, drawScreen, drawWall } from './screens.js'
 import { makeFx, glowSprite, px, polyPath } from './fx.js';
 import { VIEW, BUBBLE, BOTS, behaviorOf, LOITER, CHAT, DOG_MOODS, DOG, WALK, PROPS, QUALITY, LITE, REFRESH, BOOKS, BANNER, COFFEE, VERSION, RESETS } from './config.js';
 import { makeBanner } from './banner.js';
+import { settings as OFFICE, setSettings, LOOKS } from './office.js';
+import * as FURN from './furniture.js';
+import * as LOUNGE from './lounge.js';
 
 const STATIC = !!window.AC_STATIC; // GitHub Pages build (bin/pages-build.sh): relative URLs, state.json polled instead of /api/*
-const PW = 1280, PH = 720, A = (STATIC ? '' : '/') + 'office2d/art/', V = '?v=44'; // V: cache version for local servers; the published site stamps each file itself
+const PW = 1280, PH = 720, A = (STATIC ? '' : '/') + 'office2d/art/', V = '?v=45'; // V: cache version for local servers; the published site stamps each file itself
 // the art pack (art/pack.json): pictures are asked for by file name and found in their folder here. On the published site every file
 // carries its own content stamp, so a browser fetches again exactly the pictures that changed (bin/art-pack.js stamp).
 const BID = new URL(import.meta.url).searchParams.get('b');
@@ -47,29 +50,32 @@ const SANS = getComputedStyle(document.documentElement).getPropertyValue('--sans
 const banner = makeBanner(BANNER, SANS); let bearsN = 0;
 function loadBears(force) {
   if (!BANNER.show || (!force && bearsN++ % 5)) return;
-  fetch((STATIC ? './bears.json' : '/bears.json') + '?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => { if (d) banner.set(d); }).catch(() => {});
+  fetch((STATIC ? (window.AC_DATA || './') + 'bears.json' : '/bears.json') + '?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => { if (d) banner.set(d); }).catch(() => {});
 }
 D.bears = { set: d => banner.set(d), get data() { return banner.data; }, text: () => banner.T, bitmap: () => banner.bitmap }; // check aid: __office2d.bears.set({...})
 
 // ---------- assets ----------
 // ATL: pose-sheet scale (0.5 once lite shrinks them)
-let L, plates, sprites, fronts, sideImg = null, dogImg, dogImg2, legImg, fx, bossMon, bossClip, nav, turnB, turnH, ATL = 1, nochair, dashImg = {}, masks = {}, seats = [], monitors = [], occluders = [], zones = [], standing = [], walkH = [], lng;
+let L, plates, sprites, fronts, sideImg = null, dogImg, dogImg2, legImg, fx, bossMon, bossClip, nav, turnB, turnH, ATL = 1, loungeB, chairImg, propImg, chess = null, masks = {}, seats = [], monitors = [], occluders = [], zones = [], standing = [], lng;
 const redGlow = glowSprite('255,70,50'), screenGlow = glowSprite('150,190,255');
 async function load() {
   await loadPack();
   L = await fetch(artUrl('layout.json'), { credentials: 'same-origin' }).then(r => r.json());
-  const ships = L.airships.map(a => a.file), occ = L.occluders.map(o => o.mask);
-  const [dusk, night, fgM, skyM, waterM, dogI, dog2I, legsI, tbI, thI, ncD, ncN, lapI, mugI, boatI, boatL, ...rest] = await Promise.all([img('plate-dusk.webp'), img('plate-night.webp'), img('fg-mask.png'), img('sky-mask.png'),
-    img('water-mask.png'), img(L.corgi.file), img(L.corgi2), img(L.legs.file), img(L.turn.bodies), img(L.turn.heads), img('nochair-dusk.webp'), img('nochair-night.webp'), img(L.dash.laptop), img(L.dash.mug), img(L.boats.file), img(L.boats.lit),
-    ...occ.map(m => img(m + '-mask.png')), ...ships.flatMap(f => [img(f + '-dusk.png'), img(f + '-night.png')]), ...L.sprites.map(s => img(s.file)), ...L.sprites.map(s => img(s.front))]);
+  // v1.3: the room pictures are the empty room; desks, chairs and the lounge are placed and drawn from the settings
+  FURN.place(L); LOUNGE.place(L);
+  L.occluders = [{ mask: 'boss', depth: 0.7569, zone: [0.3945, 0.5703, 0.9167], key: 0.7521 }, { mask: 'desk-fr', depth: 0.8194, zone: [0.6406, 0.8422, 0.9028], key: 0.8146 }, ...LOUNGE.PARTS.map((n, i) => ({ mask: n, depth: (n === 'table' ? LOUNGE.TABLE_DEPTH : LOUNGE.SEATS[i].pouf[1]) / PH }))];
+  const ships = L.airships.map(a => a.file);
+  const [dusk, night, fgM, skyM, waterM, dogI, dog2I, legsI, tbI, thI, lbI, chI, prI, boatI, boatL, ...rest] = await Promise.all([img('plate-dusk.webp'), img('plate-night.webp'), img('fg-mask.png'), img('sky-mask.png'),
+    img('water-mask.png'), img(L.corgi.file), img(L.corgi2), img(L.legs.file), img(L.turn.bodies), img(L.turn.heads), img('lounge-bodies.webp'), img(FURN.CHAIR.file), img('lounge-props.webp'), img(L.boats.file), img(L.boats.lit),
+    ...ships.flatMap(f => [img(f + '-dusk.png'), img(f + '-night.png')]), ...L.sprites.map(s => img(s.file)), ...L.sprites.map(s => img(s.front))]);
   plates = { dusk, night }; masks = { fg: fgM, sky: skyM };
   for (const n of FRONT()) { masks[n] = await img(n + '-mask.png'); over[n] = null; } // front plants: cut from the room picture, drawn over everyone
-  occ.forEach((m, i) => { masks[m] = rest[i]; }); const r2 = rest.slice(occ.length);
+  const r2 = rest;
   const shipImgs = ships.map((_, i) => ({ dusk: r2[i * 2], night: r2[i * 2 + 1] }));
   sprites = r2.slice(ships.length * 2, ships.length * 2 + L.sprites.length);
   fronts = r2.slice(ships.length * 2 + L.sprites.length);
-  dogImg = dogI; dogImg2 = dog2I; legImg = legsI; turnB = tbI; turnH = thI; nochair = { dusk: ncD, night: ncN }; dashImg = { laptop: lapI, mug: mugI };
-  D.assets = { legs: legsI.naturalWidth, corgi: dogI.naturalWidth, corgi2: dog2I.naturalWidth, turnBodies: tbI.naturalWidth, turnHeads: thI.naturalWidth, nochair: ncD.naturalWidth, dashLaptop: lapI.naturalWidth, dashMug: mugI.naturalWidth, dashFront: fronts[fronts.length - 1].naturalWidth, boats: boatI.naturalWidth, boatsLit: boatL.naturalWidth };
+  dogImg = dogI; dogImg2 = dog2I; legImg = legsI; turnB = tbI; turnH = thI; loungeB = lbI; chairImg = chI; propImg = prI; cutMasks();
+  D.assets = { legs: legsI.naturalWidth, corgi: dogI.naturalWidth, corgi2: dog2I.naturalWidth, turnBodies: tbI.naturalWidth, turnHeads: thI.naturalWidth, loungeBodies: lbI.naturalWidth, dashFront: fronts[fronts.length - 1].naturalWidth, boats: boatI.naturalWidth, boatsLit: boatL.naturalWidth };
   sideImg = L.walkSide ? await img(L.walkSide.file).catch(() => null) : null; // side-view walk bodies; without them sideways walkers keep the front/back body
   buildErasers();
   initLounge(); initBooks();
@@ -78,15 +84,13 @@ async function load() {
   D.city = () => fx.counts(); D.fireworks = () => fx.fireworks(); D.fw = () => fx.fwCount();
   D.glassClip = { panes: fx.glassPanes(), masks: ['fg', 'sky'], water: !!waterM };
   bossMon = L.boss.monitors.map(px); bossClip = L.boss.clip.map((c, i) => c ? px(c) : bossMon[i]);
-  walkH = L.walk.h.map(([f, h]) => [f * PH, h * PH]);
   nav = L.nav.nodes.map(([x, y]) => [x * PW, y * PH]);
   occluders = L.occluders.map(o => ({ mask: o.mask, depth: o.depth * PH, patch: null }));
   zones = L.occluders.filter(o => o.zone).map(o => ({ x0: o.zone[0] * PW, x1: o.zone[1] * PW, y: o.zone[2] * PH, key: o.key * PH }));
-  const T = L.turn, F0 = T.frames[0];
-  for (const d of L.desks) {
+    for (const d of L.desks) {
     d.seats.forEach((s, i) => {
-      const x = s.x * PW, ctop = s.ctop * PH, base = s.base * PH, H = base - ctop, ts = H / T.chairH; // ts: plate px per turn-atlas px, from the chair in the plate
-      seats.push({ ...s, x, ctop, base, ts, hsc: ts * 0.78, neckY: base - (T.floor - (T.frames[4].neck + 4)) * ts, top: ctop - H * 0.5, h: H * 1.05, clip: ctop + H * 0.56, chair: px(s.chair), feet: [s.feet[0] * PW, s.feet[1] * PH], desk: d, idx: i, bot: null, self: false, nc: L.nochair[s.nc], ncP: null });
+      const x = s.x * PW, ctop = s.ctop * PH, base = s.base * PH, H = base - ctop, ts = FURN.scaleAt(base); // ts: plate px per turn-sheet px: the one perspective scale
+      seats.push({ ...s, x, ctop, base, ts, top: ctop - H * 0.5, h: H * 1.05, clip: ctop + H * 0.56, chair: px(s.chair), feet: [s.feet[0] * PW, s.feet[1] * PH], desk: d, idx: i, id2: d.id + ':' + i, bot: null, self: false, patch: null });
     });
     const kinds = THEME_KINDS[d.theme] || THEME_KINDS.default, cuts = d.cuts || [];
     // just behind this desk's own chairs: screens paint over the row behind and over the desk-front occluder (so they stay running), while this desk's chairs and bots stay in front
@@ -101,14 +105,15 @@ async function load() {
   for (const z of zones) z.y0 = Math.max(-1e9, ...seats.filter(s => s.chair && s.feet[1] < z.key && s.x + (s.W || 0) * PW / 2 > z.x0 && s.x - (s.W || 0) * PW / 2 < z.x1).map(s => s.feet[1] + 4));
   // right wall: slim monitors, behind everything that can walk (they hang far above the floor)
   for (const w of L.wall) { const Q = px(w.q), c = mk(WW, WH); monitors.push({ q: Q, desk: { id: 'wall', accent: '#7a78ff' }, idx: monitors.length, wall: w.id, c, g: c.getContext('2d'), cut: null, wc: null, wg: null, mask: null, bx: 0, by: 0, depth: 1, cx: (Q[0][0] + Q[2][0]) / 2, cy: (Q[0][1] + Q[2][1]) / 2, w: Q[1][0] - Q[0][0] }); }
-  // Lounge bags are home seats (round 13): Dashboards on bag-b, Shopper and new parent bots on the others.
+  // The lounge poufs are home seats for bots without a desk (v1.3): first the two chess seats, then the one to watch from.
   const ld = L.desks.find(d => d.id === 'lounge');
   lng.bags.forEach((home, i) => {
-    seats.push({ x: home.sit[0], top: home.sit[1] - 90, h: 100, clip: home.sit[1], base: home.sit[1], feet: home.visit, node: home.node, chair: null, desk: ld, idx: i, bot: null, bag: home, self: true });
+    seats.push({ x: home.sit[0], top: home.sit[1] - 110, h: 100, clip: home.sit[1], base: home.sit[1], feet: home.visit, node: home.node, chair: null, desk: ld, idx: i, id2: home.id, bot: null, bag: home, self: true });
   });
   initDog();
   // extras with no free bag stand next to the lounge (kitchen spots if those fill)
   standing = LOUNGE_STAND.concat(KITCHEN_HOMES).map((p, i) => kitchenHome(p, i));
+  chess = LOUNGE.makeChess({ rnd, think: OFFICE.chess.think, player: i => OFFICE.chess.on && !!sitterAt(i), say: loungeSay }, mk); D.chess = chess;
   D.screens = monitors.map(m => m.kind);
   propImgs = await Promise.all(PROPS.map(p => img(p.file)));
   buildStatic();
@@ -161,14 +166,6 @@ function cutMasked(name) {
   g.globalCompositeOperation = 'destination-in'; g.drawImage(masks[name], X - bx, Y - by, W, H);
   return { c, x: bx, y: by };
 }
-function cutPoly(poly) {
-  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  for (const [x, y] of poly) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-  const bx = Math.floor(offX + x0 * k) - 2, by = Math.floor(offY + y0 * k) - 2, c = mk((x1 - x0) * k + 5, (y1 - y0) * k + 5), g = c.getContext('2d');
-  g.setTransform(k, 0, 0, k, offX - bx, offY - by);
-  polyPath(g, poly); g.clip(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(base, -bx, -by);
-  return { c, x: bx, y: by };
-}
 // painted-out details of the room pictures: each is covered by a soft-edged copy of the picture taken dx plate px to the side.
 // The A-shaped frame at the foot of the mountain (a Ferris wheel stand without its wheel) is gone (David, 2026-11-10).
 const ERASE = [{ at: [682, 313, 36, 38], dx: -40 }];
@@ -182,13 +179,19 @@ function buildErasers() {
     return { c, x, y, w, h };
   });
 }
-function paintBase(g, n, G, nc) { // the plate + grade + bloom pipeline; nc = also lay the chair-less patches in, so they get the very same grade
+// the cut-outs of the furniture a walker can be behind, from the same drawing code as the furniture itself
+function cutMasks() {
+  for (const id of ['boss', 'desk-fr']) masks[id] = FURN.deskMask(L, id, mk);
+  for (const n of LOUNGE.PARTS) { L.masks[n] = LOUNGE.partBox(n); masks[n] = LOUNGE.partMask(n, OFFICE, propImg, mk); }
+}
+function paintBase(g, n, G) { // the plate, the furniture, grade and bloom
   const PS = plates.hi && wantHi() ? plates.hi : plates; D.plates = PS === plates ? 'lo' : 'hi';
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#1c1622'; g.fillRect(0, 0, cv.width, cv.height);
   g.setTransform(k, 0, 0, k, offX, offY); g.imageSmoothingQuality = 'high';
-  const layer = (P2, im) => { g.drawImage(P2, 0, 0, PW, PH); const er = erasers[P2 === PS.night ? 'night' : 'dusk']; for (const e of er) g.drawImage(e.c, e.x, e.y, e.w, e.h); if (nc) for (const s of seats) if (s.nc) { const [ax, ay, w, h, x, y] = s.nc; g.drawImage(im, ax, ay, w, h, x, y, w / 2, h / 2); } };
-  if (n < 1) layer(PS.dusk, nochair.dusk);
-  if (n > 0) { g.globalAlpha = n; layer(PS.night, nochair.night); g.globalAlpha = 1; }
+  const layer = (P2, kind) => { g.drawImage(P2, 0, 0, PW, PH); const er = erasers[kind]; for (const e of er) g.drawImage(e.c, e.x, e.y, e.w, e.h); g.fillStyle = '#0d090c'; g.fillRect(0, 716.4, PW, 4); FURN.paint(g, kind, L, OFFICE); LOUNGE.paint(g, kind, OFFICE, propImg); };
+  if (n < 1) layer(PS.dusk, 'dusk');
+  if (n > 0 && n < 1) { const c = mk(cv.width, cv.height), h = c.getContext('2d'), g0 = g; h.setTransform(k, 0, 0, k, offX, offY); h.imageSmoothingQuality = 'high'; g = h; layer(PS.night, 'night'); g = g0; g.globalAlpha = n; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0); g.setTransform(k, 0, 0, k, offX, offY); g.globalAlpha = 1; free(c); } // a finished night picture faded over the dusk one
+  else if (n >= 1) layer(PS.night, 'night');
   // grade: warm/cool wash; midday cools and lifts the golden-hour plate
   g.globalCompositeOperation = 'soft-light'; g.fillStyle = `rgba(${G.rgb},${Math.min(1, G.a * 2.5)})`; g.fillRect(0, 0, PW, PH);
   if (G.lift > 0) { g.globalCompositeOperation = 'screen'; g.fillStyle = `rgba(150,170,205,${G.lift})`; g.fillRect(0, 0, PW, PH); }
@@ -212,21 +215,18 @@ function rebuildBase(h) {
   if (base.width !== cv.width || base.height !== cv.height) { free(base); base = mk(cv.width, cv.height); }
   for (const kk in over) free(over[kk]?.c); // the patches below are all cut again: release the old pixels now
   for (const o of occluders) free(o.patch?.c);
-  for (const s of seats) { free(s.patch?.c); free(s.ncP?.c); }
-  paintBase(base.getContext('2d'), n, G, false);
+  for (const s of seats) free(s.patch?.c);
+  paintBase(base.getContext('2d'), n, G);
   if (qual.lite) { const g = base.getContext('2d'); g.setTransform(k, 0, 0, k, offX, offY); fx.lamps(g, 0, env, lampTint); g.setTransform(1, 0, 0, 1, 0, 0); } // lite: lamp glow is baked in once
   fx.rebuild(env, k);
   for (const kk in over) over[kk] = cutMasked(kk);
   for (const o of occluders) o.patch = cutMasked(o.mask);
-  for (const s of seats) if (s.chair) s.patch = cutPoly(s.chair);
-  // chair-less floor under a turning bot: the same pipeline over the erased patches, cut with the patch's own soft alpha
-  const nb = mk(cv.width, cv.height); paintBase(nb.getContext('2d'), n, G, true);
-  for (const s of seats) if (s.nc) {
-    const [ax, ay, w, h2, x, y] = s.nc, X = offX + x * k, Y = offY + y * k, W = w / 2 * k, H = h2 / 2 * k, bx = Math.floor(X), by = Math.floor(Y), c = mk(W + 2, H + 2), g = c.getContext('2d');
-    g.drawImage(nb, -bx, -by); g.globalCompositeOperation = 'destination-in'; g.drawImage(nochair.dusk, ax, ay, w, h2, X - bx, Y - by, W, H);
-    s.ncP = { c, x: bx, y: by };
+  // an empty office chair per seat, in the room's light: shown while its bot is away (a seated bot's own picture has the chair in it)
+  for (const s of seats) if (s.chair) {
+    const C = FURN.CHAIR, w = C.cell[0] * s.ts, h = C.cell[1] * s.ts, x = s.x - C.cx * s.ts, y = s.base - C.floor * s.ts, bx = Math.floor(offX + x * k), by = Math.floor(offY + y * k), c = mk(w * k + 2, h * k + 2), g = c.getContext('2d'), tn = [0.86 - 0.1 * n, 0.85 - 0.08 * n, 0.87 + 0.05 * n].map(v => Math.round(v * 255));
+    g.imageSmoothingQuality = 'high'; const put = () => g.drawImage(chairImg, offX + x * k - bx, offY + y * k - by, w * k, h * k);
+    put(); g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${tn})`; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-in'; put(); s.patch = { c, x: bx, y: by };
   }
-  free(nb); // a full-screen scratch canvas
   buildMonitors();
 }
 const blit = p => { if (p) ctx.drawImage(p.c, p.x, p.y); }; // a seat without a chair-less patch (a new layout) simply skips it
@@ -239,40 +239,39 @@ function demoize(bots) {
   return bots.map(b => b.num === 1 ? { ...b, status: 'working', task: 'routing a request' } : b.num === 3 ? { ...b, status: 'working', task: 'triaging inbox' } : b.num === 9 ? { ...b, status: 'error', error: 'heartbeat stale' } : b.num === 2 ? { ...b, status: 'working', task: 'market-desk brief' } : b.num === 14 ? { ...b, status: 'working', task: 'charting usage' } : b); // preview only
 }
 function assign(bots) {
-  const live = roster(bots).filter(b => b.status !== 'moved_out').sort((a, b) => (a.num ?? 999) - (b.num ?? 999));
+  const live = roster(bots).filter(b => b.status !== 'moved_out').sort((a, b) => !!a.sub - !!b.sub || (a.num ?? 999) - (b.num ?? 999));
   // who may take breaks: the quieter part of the office by usage (WALK.quietShare; David, 2026-11-10: the bottom 50%, never the busy ones)
   const byUse = [...live].sort((a, b) => (a.usage_pct ?? 0) - (b.usage_pct ?? 0)); QUIET.clear(); for (const b of byUse.slice(0, Math.ceil(byUse.length * WALK.quietShare))) QUIET.add(b.id); D.quiet = byUse.filter(b => QUIET.has(b.id)).map(b => b.name);
-  for (const s of [...seats, ...standing]) s.bot = null;
+  for (const s of [...seats, ...standing]) { s.bot = null; if (s.chair) s.self = false; }
   const deskOf = want => L.desks.find(d => d.id === want || d.label.toLowerCase() === want.toLowerCase());
-  const homeless = [];
+  const homeless = [], chosen = new Set();
+  for (const b of live) { const s = (OFFICE.bots[b.id] || {}).seat, q = s && seats.find(x => x.id2 === s && !x.bot); if (q) { q.bot = b; chosen.add(b.id); } } // David's own seating first (office.js)
   for (const b of live) {
+    if (chosen.has(b.id)) continue;
     const want = b.desk != null && String(b.desk).trim() ? deskOf(String(b.desk).trim()) : L.desks.find(d => d.bots.includes(b.num));
     const mine = want && seats.find(s => s.desk === want && s.idx === want.bots.indexOf(b.num));
     const free = mine && !mine.bot ? mine : want && seats.find(s => s.desk === want && !s.bot);
     if (free) free.bot = b; else homeless.push(b);
   }
-  const reserved = s => s.desk.bots[s.idx] != null && live.some(x => x.num === s.desk.bots[s.idx]);
-  // Shopper (11) and any new parent bot with no desk sit in the lounge bags. Dashboards stays on bag-b.
-  // If all 3 bags are taken, extras stand nearby. Spare desk seats stay free for bots assigned to them.
-  const bagSeats = seats.filter(s => s.bag);
-  const bagOf = prefer => bagSeats.find(s => !s.bot && prefer && s.bag.id === prefer) || bagSeats.find(s => !s.bot);
+  // bots with no desk sit in the lounge: the two chess seats first, then the pouf to watch from. If all are taken, extras stand nearby.
   for (const b of homeless) {
-    const s = bagOf(isDash(b) ? 'bag-b' : null);
+    const s = seats.find(q => q.bag && !q.bot);
     if (s) { s.bot = b; continue; }
     const st = standing.find(s => !s.bot);
     if (st) st.bot = b; else { const i = standing.length, [x, y, node] = KITCHEN_HOMES[i % KITCHEN_HOMES.length], s2 = kitchenHome([x + 28 * Math.floor(i / KITCHEN_HOMES.length), y, node], i); s2.bot = b; standing.push(s2); }
   }
   const pins = BOTS.spriteByNum, used = new Set(Object.values(pins)), spriteOf = new Map(); // pinned rows are kept for good, whatever the seed says
   const nBase = L.baseSprites; // Dashboards has her own art (the last sprite), everyone else draws from the base set
-  for (const b of live) { if (isDash(b)) { spriteOf.set(b.id, nBase); continue; } if (pins[b.num] != null) { spriteOf.set(b.id, pins[b.num]); continue; } let i = (b.sprite_seed >>> 0) % nBase, n = 0; while (used.has(i) && n++ < nBase) i = (i + 1) % nBase; used.add(i); spriteOf.set(b.id, i); }
+  const pinned = b => !b.sub || !live.some(x => x !== b && !x.sub && x.num === b.num); // a sub-bot keeps the number's look only when its parent does not wear it
+  for (const b of live) { const own = (OFFICE.bots[b.id] || {}).look; if (own != null) { spriteOf.set(b.id, own); continue; } if (isDash(b)) { spriteOf.set(b.id, nBase); continue; } if (pins[b.num] != null && pinned(b)) { spriteOf.set(b.id, pins[b.num]); continue; } let i = (b.sprite_seed >>> 0) % nBase, n = 0; while (used.has(i) && n++ < nBase) i = (i + 1) % nBase; used.add(i); spriteOf.set(b.id, i); }
   const all = [...seats, ...standing].filter(s => s.bot);
   for (const [id, w] of workers) if (!all.some(s => s.bot.id === id)) { w.tag.remove(); workers.delete(id); }
   for (const s of all) {
     let w = workers.get(s.bot.id);
     if (!w) { w = newWorker(s.bot); workers.set(s.bot.id, w); }
     if (w.seat && w.seat !== s) w.walk = null;
-    w.bot = s.bot; w.seat = s; w.sprite = spriteOf.get(s.bot.id); w.label = labelText(s.bot);
-    w.b = (s.roam || s.bag) ? { ...behaviorOf(s.bot.num), ...LOITER } : behaviorOf(s.bot.num);
+    w.bot = s.bot; w.seat = s; w.sprite = spriteOf.get(s.bot.id); w.tint = (OFFICE.bots[s.bot.id] || {}).tint || null; w.art = artOf(w.sprite, w.tint); w.label = labelText(s.bot);
+    w.b = s.roam ? { ...behaviorOf(s.bot.num), ...LOITER } : s.bag ? { ...behaviorOf(s.bot.num), ...CHESS_LIFE } : behaviorOf(s.bot.num);
     if (s.roam && w.tripT > w.b.tripEvery[1]) w.tripT = span(...w.b.tripEvery); // the desk bots' first-break delay is minutes; kitchen bots get going in seconds
   }
   wl.length = 0; for (const w of workers.values()) wl.push(w);
@@ -295,19 +294,20 @@ const HIDDEN_IDS = new Set(BOTS.hiddenIds);
 function roster(bots) {
   const out = [];
   for (const b of bots || []) {
-    if (HIDDEN_IDS.has(b.id)) continue;
-    const names = [b.live_name, b.name].map(n => String(n || ''));
-    if (names.some(n => BOTS.retiredName.test(n) || BOTS.subBotName.test(n))) continue;
+    const own = OFFICE.bots[b.id] || {}, names = [b.live_name, b.name].map(n => String(n || '')), sub = names.some(n => BOTS.subBotName.test(n)); // own: David's choice in Bot Deck (office.js) beats the rules below
+    if (own.show === false || (own.show !== true && (HIDDEN_IDS.has(b.id) || sub || names.some(n => BOTS.retiredName.test(n))))) continue;
     let num = b.num;
     for (const n of names) { const m = n.match(BOTS.seatPrefix); if (m) { num = +m[1]; break; } }
-    out.push(num === b.num ? b : { ...b, num });
+    const name = sub ? String(b.name).replace(BOTS.subBotPrefix, '') : b.name;
+    out.push(num === b.num && !sub ? b : { ...b, num, sub, name });
   }
   return out;
 }
 const isDash = b => String(b.id).startsWith(BOTS.loungeBotIdPrefix); // bot14 Dashboards lives in the lounge
+const CHESS_LIFE = { tripEvery: [420, 900], tripStay: [12, 24] }; // the lounge's own bots stay at the board and only now and then fetch a coffee
 // kitchen homes for bots without a desk: [x, floor y, nearest walking node], in plate px. A sixth bot reuses the first spot, shifted aside.
-const KITCHEN_HOMES = [[196, 600, 7], [290, 698, 12], [204, 656, 8], [170, 694, 11], [232, 578, 0]];
-const LOUNGE_STAND = [[350, 698, 15], [250, 700, 12], [430, 690, 16]]; // beside the lounge when all 3 bags are taken
+const KITCHEN_HOMES = [[196, 600, 7], [236, 582, 0], [158, 630, 8]];
+const LOUNGE_STAND = [[464, 702, 16], [476, 640, 14], [338, 606, 25]]; // beside the lounge when all 3 poufs are taken, clear of the board
 function kitchenHome([x, y, node], i) {
   const hu = hAt(y);
   return { x, top: y - hu * 1.45, h: hu * 1.45, clip: y, base: y, feet: [x, y], node, chair: null, desk: { id: 'kitchen', label: 'Kitchen', accent: '#e6b07a', seats: [] }, idx: i, roam: true, bot: null };
@@ -335,6 +335,30 @@ function refreshLabels() {
   D.labels = wl.map(w => w.label);
   if (changed) layoutDirty = true;
 }
+
+// ---------- a look: one character's pictures in every view, with the head the same size in all of them (v1.3) ----------
+// L.sprites[row].cal: how large the head is painted in the standing pictures against the turning sheet, measured per view. px(view, ts) turns
+// that into the scale to draw at, so a bot's head keeps one size when it sits, turns, stands up and walks in any direction.
+const artC = new Map();
+function artOf(row, tint) {
+  const own = tint && LOOKS[row] && LOOKS[row].tint, key = `${row}|${own ? tint : ''}|${ATL}`; let A = artC.get(key); if (A) return A;
+  const sp = L.sprites[row], T = L.turn, [cw, ch] = T.cell, [hw, hh] = T.head, [sw, sh] = L.walkSide.cell, hk = T.headScale * (T.sprites[row] || T.sprites[0]).sc, C = L.look[row];
+  A = { row, hk, join: HEAD_JOIN[row] || T.anchor[1], bodies: turnB, by: row * ch, bs: ATL, heads: turnH, hy: row * hh, hs: ATL, lounge: loungeB, ly: row * ch, ls: 1, front: fronts[row], back: sprites[row], side: sideImg, sx: row * sw, colors: C };
+  if (own) { const re = (im, x, y, w, h, s = 1, cloth = 1e9) => recolor(im, x * s, y * s, w * s, h * s, C.sleeve, FURN.hexRgb(tint), cloth * s);
+    A = { ...A, bodies: re(turnB, 0, A.by, cw * T.yaws, ch, ATL, 161), by: 0, heads: re(turnH, 0, A.hy, hw * T.yaws, hh, ATL), hy: 0, lounge: re(loungeB, 0, A.ly, cw * 2, ch, 1, 161), ly: 0, front: re(A.front, 0, 0, A.front.width, A.front.height), back: re(A.back, 0, 0, A.back.width, A.back.height), side: re(sideImg, A.sx, 0, sw, sh), sx: 0 };
+    const k0 = C.sleeve.reduce((a, b) => a + b, 1), q = FURN.hexRgb(tint), f = c => { const g = c.reduce((a, b) => a + b, 1) / k0; return q.map(v => Math.min(255, v * g)); }; A.colors = { ...C, sleeve: f(C.sleeve), shade: f(C.shade), light: f(C.light) }; }
+  A.px = (view, ts) => hk * ts / sp.cal[view][0]; // view: f front, b back, s side
+  artC.set(key, A); return A;
+}
+const hsv = (r, g, b) => { const m = Math.max(r, g, b), d = m - Math.min(r, g, b); return [d ? (m === r ? ((g - b) / d + 6) % 6 : m === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 : 0, m ? d / m : 0, m / 255]; };
+function recolor(im, x, y, w, h, key, to, cloth) { // cloth: below this line are trousers. Moves only the outfit's own hue (hoodie, cap, scarf) to the new colour; skin, hair, trousers and chair stay
+  const c = mk(w, h), g = c.getContext('2d'); g.drawImage(im, x, y, w, h, 0, 0, w, h); const id = g.getImageData(0, 0, c.width, c.height), D2 = id.data, [kh, ks, kv] = hsv(...key), [nh, ns, nv] = hsv(...to), sS = ns / Math.max(0.2, ks), sV = Math.pow(nv / Math.max(0.12, kv), 0.85);
+  for (let i = 0, e = Math.min(D2.length, Math.round(cloth) * c.width * 4); i < e; i += 4) { if (D2[i + 3] < 8) continue; const [a, s, v] = hsv(D2[i], D2[i + 1], D2[i + 2]), dh = Math.abs(((a - kh + 540) % 360) - 180), m = s < 0.2 ? 0 : dh < 24 ? 1 : dh < 36 ? (36 - dh) / 12 : 0; if (!m) continue;
+    const S1 = Math.min(1, s * sS), V1 = Math.min(1, v * sV), f = n => { const k1 = (n + nh / 60) % 6; return (V1 - V1 * S1 * Math.max(0, Math.min(k1, 4 - k1, 1))) * 255; };
+    D2[i] += (f(5) - D2[i]) * m; D2[i + 1] += (f(3) - D2[i + 1]) * m; D2[i + 2] += (f(1) - D2[i + 2]) * m; }
+  g.putImageData(id, 0, 0); return c;
+}
+const refreshArt = () => { artC.clear(); for (const w of wl) if (w.sprite != null) w.art = artOf(w.sprite, w.tint); };
 
 // ---------- turning in the chair: the painted poses back -> 3/4 back -> side -> 3/4 front -> front, composited per bot (turn atlases,
 // bin/preprocess_v8.py). pose.b is the continuous body angle (0..4), the head leads it, the swivel chair in the frames turns with the body and
@@ -371,7 +395,6 @@ function stepPose(w, dt) {
   }
   if (P.hold > 0 && (P.hold -= dt) <= 0) { P.hold = 0; const f = P.after; P.after = null; if (f) f(); }
   P.chat += (P.chatTo - P.chat) * Math.min(1, dt * 6);
-  s.self = P.a > 0;
 }
 D.turn = i => startTurn(typeof i === 'number' ? wl[i] : findWorker(i), 4);
 // test aid: freeze a seated bot at pose b (0 back .. 4 front, 5 = the talking pose), head at hb, dir -1 mirrored. Held until reload.
@@ -422,7 +445,7 @@ function stepChat(dt) {
 D.neighbourChat = i => { const w = typeof i === 'number' ? wl[i] : findWorker(i), p = w && seats.filter(s => s.desk === w.seat.desk && s.bot); return !!(p && p.length === 2 && startChat(workers.get(p[0].bot.id), workers.get(p[1].bot.id))); };
 // debug aids for portable/shot.js: a bot's on-screen box in CSS pixels (with padding), and who is walking
 D.boxOf = (name, pad = 30) => { const w = findWorker(name); if (!w) return null; const b = w.box, c = innerWidth / cv.width; /* CSS px per canvas px: VIEW.maxWidth can cap the canvas below dpr */ return [(offX + b[0] * k) * c - pad, (offY + b[1] * k) * c - pad, (b[2] - b[0]) * k * c + pad * 2, (b[3] - b[1]) * k * c + pad * 2].map(Math.round); };
-D.order = () => items.map(it => `${it.k.toFixed(1)} ${['monitor', 'occluder', 'chair', 'bot', 'overlay', 'dog', 'bossfx', 'lounge', 'steam', 'prop'][it.t]} ${it.t === 3 ? it.r.bot.name : it.t === 0 ? it.r.desk.id + it.r.idx : it.t === 1 ? it.r.mask : it.t === 2 ? it.r.desk.id + it.r.idx : ''}`); // painter's order, back to front
+D.order = () => items.map(it => `${it.k.toFixed(1)} ${['monitor', 'occluder', 'chair', 'bot', 'overlay', 'dog', 'bossfx', 'lounge', 'steam', 'prop', 'kitchen', 'books', 'desk books', 'banner', 'chess'][it.t]} ${it.t === 3 ? it.r.bot.name : it.t === 0 ? it.r.desk.id + it.r.idx : it.t === 1 ? it.r.mask : it.t === 2 ? it.r.desk.id + it.r.idx : ''}`); // painter's order, back to front
 D.navShow = () => { // draws the walking graph (yellow), behind-desk zones (red) and seats (blue) over the canvas, until reload
   const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:5;pointer-events:none';
   const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, offX, offY); g.lineWidth = 2 / k; g.font = `${11 / k * 1.4}px sans-serif`;
@@ -454,7 +477,7 @@ function apply(s) {
   layoutDirty = true;
 }
 const POLL_MS = 60e3;
-const stateUrl = () => STATIC ? `./state.json?t=${Date.now()}` : '/api/state'; // cache-buster: Pages/CDN caches files for 10 min
+const stateUrl = () => STATIC ? `${window.AC_DATA || './'}state.json?t=${Date.now()}` : '/api/state'; // cache-buster: Pages/CDN caches files for 10 min
 // Pages refresh button, a doorbell through GitHub (no Funnel, nothing on the shared computer open to the internet): the button starts the
 // do-nothing .github/workflows/refresh.yml with a key that can only start workflows; the publisher checks for new runs every minute and
 // publishes at once (bin/pages-pull.sh refresh_requested). The button then waits for /published.json to change and reloads the data.
@@ -555,15 +578,8 @@ const freeWalkers = () => { let n = 0; for (let i = 0; i < wl.length; i++) if (w
 const visiting = w => { for (let i = 0; i < wl.length; i++) if (wl[i].walk && wl[i].walk.to === w) return true; return false; };
 
 // ---------- walking: stand up, walk the walkway to the other desk, talk, walk back, sit ----------
-function hAt(f) { // one perspective scale for every standing or walking character: upper-body height for a floor y (walk.h is fitted so a visitor matches the seated bots at that row)
-  const W = walkH; if (f <= W[0][0]) return W[0][1] + (f - W[0][0]) * (W[1][1] - W[0][1]) / (W[1][0] - W[0][0]);
-  for (let i = 1; i < W.length; i++) if (f <= W[i][0] || i === W.length - 1) return W[i - 1][1] + (f - W[i - 1][0]) * (W[i][1] - W[i - 1][1]) / (W[i][0] - W[i - 1][0]);
-  return W[W.length - 1][1];
-}
-function loungeHu(y) { // David, 2026-11-19: a bot in the lounge matches seated Grok, not the standing walk.h at that floor y
-  const boss = seats.find(s => s.desk && s.desk.id === 'boss'), target = boss ? boss.h : 140, y0 = boss ? boss.feet[1] : 0.995 * PH;
-  return target / 1.26 * (hAt(y) / hAt(y0));
-}
+const UP = 188; // a standing bot's upper body, in turning-sheet px (average of all characters)
+const hAt = f => UP * FURN.scaleAt(f); // one perspective scale for everybody, whatever they are doing: only the floor line counts (v1.3; before, lounge bots were a third smaller than walkers)
 function navPath(a, b, adj = navAdj()) { // Dijkstra on the floor graph -> node ids after a, up to and including b
   const n = nav.length, dist = new Array(n).fill(1e9), prev = new Array(n).fill(-1), done = new Array(n).fill(false); dist[a] = 0;
   for (;;) {
@@ -579,7 +595,7 @@ function pathPts(P) { const out = []; for (const p of P) { const l = out[out.len
 // Prefer a nearby nav node or a desk-end; never a chair polygon, another bot's feet, or a spot hidden behind a closer desk.
 const seatHalf = o => Math.max((o.W || 0) * PW / 2, ...(o.chair || []).map(p => Math.abs(p[0] - o.x)));
 const inPoly = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
-const nearNode = (x, y) => { let b = 0, bd = 1e9; for (let i = 0; i < nav.length; i++) { const d = Math.hypot(nav[i][0] - x, nav[i][1] - y); if (d < bd) { bd = d; b = i; } } return b; };
+const nearNode = (x, y) => { let b = 0, bd = 1e9; const adj = navAdj(); for (let i = 0; i < nav.length; i++) { if (!adj[i].length) continue; const d = Math.hypot(nav[i][0] - x, nav[i][1] - y); if (d < bd) { bd = d; b = i; } } return b; };
 const visitC = new Map();
 const visitOf = s => {
   if (s.bag || s.roam) return s.feet;
@@ -600,7 +616,7 @@ const visitOf = s => {
   const cand = [];
   for (const dir of [-1, 1]) for (let i = 1; i <= 8; i++) cand.push({ x: (dir < 0 ? x0 : x1) + dir * (vis0 + 6 + (i - 1) * 12), y, n: false });
   for (const dx of [-vis0 - 8, -vis0 - 24, vis0 + 8, vis0 + 24]) for (const dy of [36, 56, 76]) cand.push({ x: s.x + dx, y: y + dy, n: false }); // aisle in front of the desk, so a front row does not hide him
-  for (const p of nav) if (Math.hypot(p[0] - s.x, p[1] - y) <= 150 && p[1] >= y - 8) cand.push({ x: p[0], y: p[1], n: true });
+  for (const [i, p] of nav.entries()) if (navAdj()[i].length && Math.hypot(p[0] - s.x, p[1] - y) <= 150 && p[1] >= y - 8) cand.push({ x: p[0], y: p[1], n: true });
   cand.sort((a, b) => (Math.hypot(a.x - s.x, a.y - y) - (a.n ? 15 : 0)) - (Math.hypot(b.x - s.x, b.y - y) - (b.n ? 15 : 0)));
   const c = cand.find(c => ok(c.x, c.y)) || { x: Math.max(36, Math.min(PW - 36, s.x - vis0 - 16)), y: Math.min(PH - 8, y + 56) };
   const p = [c.x, c.y]; p.node = nearNode(c.x, c.y); visitC.set(s, p); return p;
@@ -630,11 +646,11 @@ function maybeDemo(t) {
   const a = ws[(rnd() * ws.length) | 0], others = ws.filter(o => o !== a && o.seat.desk !== a.seat.desk);
   const b = others[(rnd() * others.length) | 0]; if (b) startWalk(a, b, '', true);
 }
-const RISE = 0.55, STAND = 0.4, TALK = 3.6;
+const RISE = 0.55, STAND = 0.55, TALK = 3.6, SIT_T = 0.9; // SIT_T: getting up from, or down onto, a lounge pouf
 function stepWalk(w, dt) {
   const g = w.walk, P = w.pose, s = w.seat;
   g.t += dt; if (g.fade > 0) g.fade -= dt;
-  if (g.phase === 'rise') { if ((s.bag || s.roam) && g.t >= RISE) { g.phase = 'go'; g.t = 0; } return; }
+  if (g.phase === 'rise') { if ((s.bag || s.roam) && g.t >= (s.bag ? SIT_T : RISE)) { g.phase = 'go'; g.t = 0; } return; }
   if (g.phase === 'stand') { P.a = Math.max(0, 1 - g.t / STAND); if (g.t >= STAND) { g.phase = 'go'; g.t = 0; P.a = 0; P.b = P.hb = 0; P.dur = 0; s.self = false; } return; } // chair frame dissolves into the standing body
   if (g.phase === 'hang' || g.phase === 'petting') return stepHang(w, g, dt);
   if (g.phase === 'errand') return stepErrand(w, g, dt);
@@ -645,13 +661,13 @@ function stepWalk(w, dt) {
     return;
   }
   if (g.phase === 'sit') { // back at the chair: the standing body dissolves into the frame, then the slow turn back to the desk
-    if (s.bag || s.roam) { if (g.t >= RISE) { w.walk = null; layoutDirty = true; } return; }
+    if (s.bag || s.roam) { if (g.t >= (s.bag ? SIT_T : RISE)) { w.walk = null; layoutDirty = true; } return; }
     if (g.t < dt * 1.5 && P.a === 0) { P.b = P.hb = 3.4; P.dir = g.face; s.self = true; }
     P.a = Math.min(1, g.t / STAND); if (g.t >= STAND) { P.a = 1; g.phase = 'settle'; turnTo(w, 0, TURN_T + 0.1, 0, () => { w.walk = null; layoutDirty = true; }); }
     return;
   }
   if (g.phase === 'settle') return;
-  const hu = hAt(g.y), cruise = Math.max(42, hu * 0.75) * (g.errand ? BOOKS.pace : 1), rem = (g.dir > 0 ? g.i === g.len.length - 1 ? (1 - g.f) * g.len[g.i] : 99 : g.i === 0 ? g.f * g.len[0] : 99);
+  const hu = hAt(g.y), cruise = Math.max(42, hu * 0.95) * (g.errand ? BOOKS.pace : 1), rem = (g.dir > 0 ? g.i === g.len.length - 1 ? (1 - g.f) * g.len[g.i] : 99 : g.i === 0 ? g.f * g.len[0] : 99);
   g.v += (cruise * Math.max(0.4, Math.min(1, rem / 16)) - g.v) * Math.min(1, dt * 6); // eased start and stop
   let d = g.v * dt;
   while (d > 0) {
@@ -663,19 +679,30 @@ function stepWalk(w, dt) {
       else { if (g.i > 0) { g.i--; g.f = 1; } else { g.f = 0; g.phase = 'sit'; g.t = 0; g.v = 0; break; } }
     }
   }
-  if (g.phase === 'sit' || g.phase === 'hang' || g.phase === 'talk' || g.phase === 'petting' || g.phase === 'errand') return;
-  const p0 = g.pts[g.i], p1 = g.pts[g.i + 1] || p0, nx = p0[0] + (p1[0] - p0[0]) * g.f, ny = p0[1] + (p1[1] - p0[1]) * g.f, oldF = g.front, oldD = g.face;
-  if (Math.abs(nx - g.x) > 0.01) g.face = nx > g.x ? 1 : -1;
-  const ddx = Math.abs(nx - g.x), ddy = ny - g.y; // face the walk direction: front sprite toward the camera, back away
-  if (Math.abs(ddy) > ddx * 0.35 && Math.abs(ddy) > 1e-3) g.front = ddy > 0;
-  const oldS = g.side; if (sideImg && ddx + Math.abs(ddy) > 1e-3) g.side = ddx > Math.abs(ddy) * 1.4; // mostly sideways: the profile body (David, 2026-11-10)
-  if (oldF !== g.front || oldD !== g.face || oldS !== g.side) { g.prev = { front: oldF, face: oldD, side: oldS }; g.fade = FADE; } // direction changes dissolve instead of snapping
+  if (g.phase === 'sit' || g.phase === 'hang' || g.phase === 'talk' || g.phase === 'petting' || g.phase === 'errand') { // arrived: he turns to the room with the same dissolve as any other turn
+    if (g.side || (!g.front && g.phase !== 'errand')) { g.prev = { front: g.front, face: g.face, side: !!g.side }; g.fade = FADE; g.side = false; if (g.phase !== 'errand') g.front = true; }
+    g.hx = null; return;
+  }
+  const p0 = g.pts[g.i], p1 = g.pts[g.i + 1] || p0, nx = p0[0] + (p1[0] - p0[0]) * g.f, ny = p0[1] + (p1[1] - p0[1]) * g.f, oldF = g.front, oldD = g.face, oldS = !!g.side;
+  // which way he faces follows a heading smoothed over the last few steps, with a margin before it changes and a short hold after: a bend in
+  // the path no longer flips him back and forth (v1.3)
+  const mx = nx - g.x, my = ny - g.y, go2 = Math.hypot(mx, my); g.holdF = (g.holdF || 0) - dt;
+  if (go2 > 1e-3) {
+    if (g.hx == null) { g.hx = mx / go2; g.hy = my / go2; } else { const f = 1 - Math.exp(-go2 / 11); g.hx += (mx / go2 - g.hx) * f; g.hy += (my / go2 - g.hy) * f; }
+    const ax = Math.abs(g.hx), ay = Math.abs(g.hy);
+    if (g.holdF <= 0) {
+      if (ax > 0.25) g.face = g.hx > 0 ? 1 : -1;
+      if (sideImg) g.side = g.side ? ax > ay * 1.05 : ax > ay * 1.5; // mostly sideways: the profile body (David, 2026-11-10)
+      if (ay > ax * 0.3) g.front = g.hy > 0;
+    }
+  }
+  if (oldF !== g.front || oldD !== g.face || oldS !== !!g.side) { g.prev = { front: oldF, face: oldD, side: oldS }; g.fade = FADE; g.holdF = 0.3; } // direction changes dissolve instead of snapping
   // legs always match the torso: side stride under the profile body, front or back stride under the front or back body
-  if (ddx + Math.abs(ddy) > 1e-3) g.legs = g.side ? 'side' : g.front ? 'front' : 'back';
+  if (go2 > 1e-3) g.legs = g.side ? 'side' : g.front ? 'front' : 'back';
   g.stride += Math.hypot(nx - g.x, ny - g.y) / Math.max(20, hu * 0.42) * Math.PI;
   g.x = nx; g.y = ny;
 }
-const FADE = 0.16, endIf = w => { if (w.chatting) endChat(w.chatting); };
+const FADE = 0.2, endIf = w => { if (w.chatting) endChat(w.chatting); };
 
 // ---------- ambient idle life: purely cosmetic and client-side, never an interaction (no feed, no API, no handoff labels) ----------
 const pick = list => list[(rnd() * list.length) | 0];
@@ -787,14 +814,26 @@ function drawClock(t) {
   ctx.restore();
 }
 const tripPhase = g => g.trip && g.phase !== 'back' && g.phase !== 'sit' && g.phase !== 'settle';
-const spotTaken = sp => wl.some(o => o.walk && tripPhase(o.walk) && o.walk.trip.spot === sp);
+const spotTaken = sp => wl.some(o => (sp.bag && o.seat.bag === sp) || (o.walk && tripPhase(o.walk) && o.walk.trip.spot === sp));
+// who is on lounge seat i, and how far down he is (0 standing .. 1 seated)
+function occupant(i) {
+  const id = LOUNGE.SEATS[i].id;
+  for (const w of wl) { const g = w.walk; if (w.seat.bag && w.seat.bag.id === id) { if (!g) return { w, k: 1 }; if (g.phase === 'rise') return { w, k: 1 - Math.min(1, g.t / SIT_T) }; if (g.phase === 'sit') return { w, k: Math.min(1, g.t / SIT_T) }; }
+    if (g && g.trip && g.trip.spot.id === id && g.sitK > 0) return { w, k: g.sitK, out: g.leaving }; }
+  return null;
+}
+const sitterAt = i => { const o = occupant(i); return o && o.k >= 1 && !o.out ? o.w : null; };
+function loungeSay(i, text, dur) { const w = sitterAt(i); if (!w) return; if (w.walk) say(w.walk, text, dur); else { w.sayNow = text; w.sayOff = dur; layoutDirty = true; } }
+const chessSeat = w => { for (let i = 0; i < 2; i++) { const o = occupant(i); if (o && o.w === w) return i; } return -1; };
+const midMove = w => { const i = chess ? chessSeat(w) : -1; return i >= 0 && chess.locked(i); }; // never gets up with a chess piece in the hand
+function stepLounge(dt) { for (const w of wl) if (w.seat.bag && w.sayNow && !w.chatting && (w.sayOff -= dt) <= 0) { w.sayNow = null; layoutDirty = true; } chess.step(dt); }
 function pickSpot(w) {
-  const dash = isDash(w.bot), bags = dash ? [] : lng.bags.filter(b => b.id !== 'bag-b' && !spotTaken(b)), free = lng.spots.filter(s => !spotTaken(s)); // the blue bag is her home
+  const dash = isDash(w.bot), bags = dash ? [] : lng.bags.filter(b => !spotTaken(b)), free = lng.spots.filter(s => !spotTaken(s)); 
   const list = bags.length && rnd() < 0.72 ? bags : free.length ? free : bags;
   return list.length ? list[(rnd() * list.length) | 0] : null;
 }
 function startTrip(w, force, spotId) {
-  if (!w || w.walk || w.seat.stand || (!force && !freeWalkers())) return false;
+  if (!w || w.walk || w.seat.stand || midMove(w) || (!force && !freeWalkers())) return false;
   const spot = spotId ? [...lng.spots, ...lng.bags].find(s => s.id === spotId) : pickSpot(w); if (!spot) return false;
   const pts = pathPts([w.seat.feet, ...navPath(w.seat.node, spot.node).map(n => nav[n]), [spot.x, spot.y]]), len = [];
   for (let i = 1; i < pts.length; i++) len.push(Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
@@ -807,7 +846,7 @@ function recall(w) { // back to the desk from wherever they are on the route
   if (g.phase === 'rise') { w.walk = null; if (!w.seat.bag) turnTo(w, 0, TURN_T); layoutDirty = true; return; }
   if (g.phase === 'stand') { g.phase = 'sit'; g.t = STAND * (1 - Math.min(1, g.t / STAND)); return; }
   if (g.phase === 'go') g.dir = -1;
-  else if (g.phase === 'hang' || g.phase === 'petting') { if (g.sitK > 0) { g.leaving = true; return; } g.i = g.len.length - 1; g.f = 1; g.dir = -1; }
+  else if (g.phase === 'hang' || g.phase === 'petting') { if (midMove(w)) return; if (g.sitK > 0) { g.leaving = true; return; } g.i = g.len.length - 1; g.f = 1; g.dir = -1; }
   else return;
   g.phase = 'back'; g.t = 0; g.say = null; layoutDirty = true;
 }
@@ -870,14 +909,15 @@ function stepHang(w, g, dt) {
     if (g.t > 3.8) { g.pet = false; g.stayT = 0; g.phase = 'hang'; }
     return;
   }
-  if (g.leaving) { g.sitK -= dt / 0.65; if (g.sitK <= 0) { g.sitK = 0; g.leaving = false; recall(w); } return; }
+  if (g.leaving) { g.sitK -= dt / SIT_T; if (g.sitK <= 0) { g.sitK = 0; g.leaving = false; recall(w); } return; }
   if (!g.task && !g.taskDone && sp.id === 'coffee' && !kitTask()) startKitchenTask(w, g, sp);
   if (g.task && stepKitchenTask(w, g, dt)) return;
-  if (sp.bag) { g.sitK = Math.min(1, g.sitK + dt / 0.7); g.front = true; } else { g.front = g.taskDone || !sp.back; if (sp.face && !g.taskDone) g.face = sp.face; }
+  if (sp.bag) { g.sitK = Math.min(1, g.sitK + dt / SIT_T); g.front = true; } else { g.front = g.taskDone || !sp.back; if (sp.face && !g.taskDone) g.face = sp.face; }
   if (g.say && (g.sayOff -= dt) <= 0) { g.say = null; layoutDirty = true; }
   if ((g.stayT -= dt) <= 0 && !g.say) { if (freeWalkers()) return recall(w); g.stayT = 0.5 + rnd(); } // the walk home waits for a free slot
   if ((g.sayT -= dt) > 0) return;
   g.sayT = 4 + rnd() * 5;
+  if (chessSeat(w) >= 0 && OFFICE.chess.on) return; // a player talks about the game (lounge.js), not about snacks
   const others = wl.filter(o => o !== w && o.walk && o.walk.phase === 'hang'), r = rnd();
   if (others.length && r < 0.55) { // alternating small talk
     say(g, pick(w.b.loungeChat), 2);
@@ -887,7 +927,7 @@ function stepHang(w, g, dt) {
     g.petted = g.pet = true; g.pts.push([tx, ty]); g.len.push(Math.hypot(tx - g.x, ty - g.y)); g.i = g.len.length - 1; g.f = 0; g.dir = 1; g.phase = 'go'; g.t = 0; g.say = null;
   } else say(g, pick(w.b.snacks), 2.2);
 }
-const dogNear = g => dogs.filter(d => d.pose !== 'curl' && d.y > 590 && d.x > 60 && d.x < 480).sort((a, b) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y))[0];
+const dogNear = g => dogs.filter(d => d.pose !== 'curl' && Math.hypot(d.x - g.x, d.y - g.y) < 120 && !(d.y > 690 && d.x > 170 && d.x < 430)).sort((a, b) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y))[0];
 let ambT = 0, coffeeT = 25 + rnd() * 45; // coffeeT: the first coffee run comes within about a minute of opening the page
 let loungeVisitT = 8 + rnd() * 10; // David, round 13: 1–2 other desk bots sit in the lounge at least once a minute
 function loungeVisit() {
@@ -895,12 +935,13 @@ function loungeVisit() {
   const ok = wl.filter(w => !w.walk && !w.seat.stand && !w.seat.bag && !w.seat.roam && !isDash(w.bot) && !w.chatting && w !== carrier && w.bot.status !== 'error' && !visiting(w) && w.pose.b === 0 && w.pose.dur === 0);
   if (!ok.length || !freeWalkers()) return false;
   const w = ok[(rnd() * ok.length) | 0];
-  const taken = sp => wl.some(o => o.seat.bag === sp && !o.walk) || spotTaken(sp);
-  const bags = lng.bags.filter(b => !taken(b));
-  const spots = lng.spots.filter(s => !spotTaken(s));
-  const list = bags.length && rnd() < 0.8 ? bags : spots.length ? spots : bags;
+  // an empty chess seat is filled first, and that visitor stays for a good part of a game
+  const bags = lng.bags.filter(b => !spotTaken(b)), play = OFFICE.chess.on ? bags.filter(b => b.id !== 'lounge:2') : [];
+  const spots = lng.spots.filter(s => (s.id === 'watch' || s.id === 'side') && !spotTaken(s) && !standing.some(q => q.bot && Math.hypot(q.feet[0] - s.x, q.feet[1] - s.y) < 30));
+  const list = play.length ? play : bags.length && rnd() < 0.8 ? bags : spots.length ? spots : bags;
   if (!list.length) return false;
-  if (!startTrip(w, true, list[(rnd() * list.length) | 0].id)) return false;
+  const spot = list[(rnd() * list.length) | 0]; if (!startTrip(w, true, spot.id)) return false;
+  if (play.includes(spot)) w.walk.stayT = span(150, 400);
   w.walk.trip.visit = true; return true;
 }
 // a coffee run: one desk bot, chosen at random (not only the quiet ones), walks to the machine, pulls a coffee and carries it back (COFFEE)
@@ -1209,9 +1250,8 @@ const zoneKey = (x, y, hw = 0) => { for (let i = 0; i < zones.length; i++) { con
 // starts and stops, smooth turns; poses come from the painted atlas; depth-sorted by its feet ----------
 let dog = null, dogs = [], zSpr = null; // `dog` is the one being stepped; outside the step it is the primary (corgi), dogs[1] is its brown twin
 // Round 6 (David, 2026-11-19): two dog beds under the lounge table (layout lounge.beds, drawn into the room picture). Some naps (DOG.bedNap)
-// are taken there, curled up; a dog on its bed sorts just behind the table, so the table's legs and top stand in front of it.
+// are taken there, curled up. v1.3: two spots on the carpet in front of the chess table.
 let beds = [];
-const bedKey = () => (occluders.find(o => o.mask === 'table')?.depth ?? 652) - 0.5;
 function newDog(start, im) {
   const N = nav, adj = dogAdj();
   return { im, N, adj, fr: L.corgi.frames, x: N[start][0], y: N[start][1], node: start, path: [], mood: 'nap', pose: DEMO ? 'sit' : 'sleep', t: DEMO ? 1.5 : 5 + rnd() * 6, face: 1, fs: 1, ph: 0, v: 0, pace: 1, seq: [], by: null, zoom: 0 };
@@ -1227,7 +1267,7 @@ function initDog() {
 // The dogs skip the walkers' corner node j3: it sits on the right end of the front-right desk, so a dog there (shorter than the desk) looked as
 // if it stood on the desktop. They reach the right aisle by the front corridor instead.
 const DOG_SKIP = ['j3'];
-let dogAdjC = null; const dogAdj = () => { if (dogAdjC) return dogAdjC; const skip = new Set(DOG_SKIP.map(n => L.nav.name[n])); dogAdjC = navAdj().map((a, i) => skip.has(i) ? [] : a.filter(([b]) => !skip.has(b))); return dogAdjC; };
+let dogAdjC = null; const dogAdj = () => { if (dogAdjC) return dogAdjC; const skip = new Set(DOG_SKIP.map(n => L.nav.name[n])); const all = navAdj().map(a => a.slice()); for (const [a, b] of L.nav.dogs || []) { const d = Math.hypot(nav[a][0] - nav[b][0], nav[a][1] - nav[b][1]); all[a].push([b, d]); all[b].push([a, d]); } dogAdjC = all.map((a, i) => skip.has(i) ? [] : a.filter(([b]) => !skip.has(b))); return dogAdjC; };
 const dogPath = (a, b) => navPath(a, b, dogAdj());
 const nearestNode = (x, y) => { let best = 0, bd = 1e9; const adj = dogAdj(); dog.N.forEach(([nx, ny], i) => { if (!adj[i].length || beds.some(b => b.node === i)) return; const d = Math.hypot(nx - x, ny - y); if (d < bd) { bd = d; best = i; } }); return [best, bd]; };
 const span = (a, b) => a + rnd() * (b - a);
@@ -1316,7 +1356,7 @@ function stepDog(dt) {
       }
     }
   }
-  const b = d.bed != null && beds[d.bed]; d.key = b && Math.hypot(d.x - b.x, d.y - b.y) < 30 ? bedKey() : null; // under the table
+  const b = d.bed != null && beds[d.bed]; d.key = null; // naps are on the carpet in front of the table now
   const c = d.out; c.mode = d.pose === 'walk' && d.zoom ? 'zoomies' : d.pose; c.mood = d.mood; c.x = Math.round(d.x); c.y = Math.round(d.y); c.node = d.node; c.by = d.by ? d.by.bot.name : null;
 }
 function drawDog(d, t) {
@@ -1371,7 +1411,8 @@ function buildItems() {
   for (const o of occluders) items.push({ k: o.depth, t: 1, r: o });
   for (const s of seats) if (s.chair) items.push({ k: s.clip + 0.2, t: 2, r: s });
   for (const w of workers.values()) items.push({ k: 0, t: 3, r: w });
-  items.push({ k: 9997, t: 8, r: 'steam' }); for (const n of FRONT()) items.push({ k: 9998, t: 4, r: n });
+  items.push({ k: LOUNGE.TABLE_DEPTH + 0.5, t: 14, r: 'chess' }); // the pieces and the players' arms, over the table
+  items.push({ k: LOUNGE.TABLE_DEPTH + 0.6, t: 8, r: 'steam' }); for (const n of FRONT()) items.push({ k: 9998, t: 4, r: n });
   // round 5: the case and its ladder stand against the slanted wall, so they sort just behind the ladder's feet: a climber is drawn over them
   if (BK.box) { items.push({ k: BK.lad ? Math.min(BK.lad.foot[0][1], BK.lad.foot[1][1]) - 2 : BK.box[3] - 1, t: 11, r: 'books' }); for (const w of workers.values()) items.push({ k: 0, t: 12, r: w }); } // the books on the shelves, and any left on a desk
   items.push({ k: 590, t: 10, r: 'kitchen' }); // the coffee pour: over the painted kitchen, behind the bots standing there
@@ -1385,24 +1426,6 @@ const byKey = (a, b) => a.k - b.k;
 
 // ---------- drawing ----------
 const P = () => ctx.setTransform(k, 0, 0, k, offX, offY);
-// Dashboards has no turn-atlas row (she lived on the bean bag): at a desk her back picture (dash-back.png) sits like this
-const DASH_BUST = { sc: 0.86, neck: 128, axb: 0.5 };
-function drawBust(w, t) { // the default pose at the desk: the back bust behind the plate chair's backrest
-  const s = w.seat, b = w.bot, im = sprites[w.sprite], sp = L.turn.sprites[w.sprite] || DASH_BUST, bs = s.hsc * sp.sc, ww = im.width * bs, hh = im.height * bs, top = s.neckY - sp.neck * bs, x = s.x;
-  const err = b.status === 'error', working = b.status === 'working', h = s.h, B = w.pose.b;
-  let dx = 0, dy = Math.sin(t * 1.7 + w.ph) * h * 0.006, rot = 0, sy = 1 + Math.sin(t * 1.7 + w.ph) * 0.008;
-  if (working) { dx = Math.sin(t * 23 + w.ph) * h * 0.005; dy += Math.abs(Math.sin(t * 11.5 + w.ph)) * h * 0.006; }
-  if (err) { dy += h * 0.06; rot = 0.07 * (w.ph > 3.5 ? 1 : -1); sy *= 0.97; }
-  rot += w.tilt * 0.07 + w.look * 0.06 + w.fr; dx += w.tilt * h * 0.012 + w.fx * h; // look around: small head tilt + lean, idle fidgets
-  dy -= (w.fsy - 1) * h * 0.45; sy *= w.fsy;
-  const pivotY = hh * 0.55;
-  P();
-  ctx.save(); ctx.beginPath(); ctx.rect(x - ww, top - hh, ww * 2, s.clip - top + hh); ctx.clip();
-  ctx.translate(x + dx, top + pivotY + dy); ctx.rotate(rot); ctx.scale(1, sy); ctx.drawImage(im, -ww * sp.axb, -pivotY, ww, hh);
-  ctx.restore();
-  w.box[0] = x - ww / 2; w.box[1] = top; w.box[2] = x + ww / 2; w.box[3] = s.base;
-  w.hx = x; w.hy = top;
-}
 // The body pictures have an open neck hole under the hood: facing round, it showed whatever was behind the bot (the dark chair and desk) as a
 // black band under the chin (David, 2026-11-10). A neck is drawn behind the body, so the hole shows skin, shaded under the chin.
 // The frame whose body is on show: the wipe from frame i to i + 1 is opaque over the old one by f = 0.5 (and the talking pose by chat = 0.5).
@@ -1427,119 +1450,99 @@ function neck(T, i, f, chatIn, alpha, row, F) {
   ctx.globalAlpha = alpha * face; ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(hx - 9, nk - 6, 18, 8, 5); ctx.fill(); ctx.globalAlpha = alpha;
 }
 const win = (v, a, b) => { const u = Math.max(0, Math.min(1, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
-function drawFrame(w, t, alpha) { // whole body + swivel chair from the turn atlas; the head is its own layer so it can lead the turn. Poses step (a quick wipe of opaque art over opaque art), they never dissolve through each other
-  const s = w.seat, T = L.turn, P2 = w.pose, [cw, ch] = T.cell, [hw, hh] = T.head, row = w.sprite, ts = s.ts, B = Math.min(4, P2.b), i = Math.min(3, B | 0), f = B - i;
+function drawFrame(w, t, alpha) { // whole body + swivel chair from the turn sheet; the head is its own layer so it can lead the turn. Poses step (a quick wipe of opaque art over opaque art), they never dissolve through each other.
+  // v1.3: this draws the bot at rest too. Before, a resting bot was a different picture (head a sixth smaller and lower), so head and scarf
+  // jumped whenever a turn began or ended (David).
+  const s = w.seat, T = L.turn, P2 = w.pose, A = w.art, [cw, ch] = T.cell, [hw, hh] = T.head, ts = s.ts, B = Math.min(4, P2.b), i = Math.min(3, B | 0), f = B - i, working = w.bot.status === 'working', err = w.bot.status === 'error';
   const swing = P2.dur > 0 ? Math.sin(Math.PI * P2.p) : 0, sign = Math.sign(P2.to - P2.from) || 1, nod = P2.nod ? Math.sin(t * 5.5) * 0.04 : 0, up = P2.dir < 0 ? -1 : 1;
-  ctx.setTransform(k, 0, 0, k, offX, offY); ctx.translate(s.x + swing * 3 * sign * P2.dir * ts, s.base + Math.sin(t * 1.7 + w.ph) * 0.5 * ts); ctx.scale(up * ts, ts); ctx.translate(0, -T.floor); // scaleX is only ever the mirror
-  ctx.translate(0, T.floor * 0.5); ctx.rotate(swing * 0.03 * sign); ctx.translate(0, -T.floor * 0.5); // the weight shifts with the turn
-  const stepIn = win(f, 0.4, 0.52), stepOut = win(f, 0.5, 0.62), chatIn = win(P2.chat, 0.44, 0.5), chatOut = win(P2.chat, 0.5, 0.56), sx = j => j * cw, sy = row * ch;
-  const body = (j, a) => { if (a > 0.004) { const ys = j === 5 ? talkSy(T) : 1; ctx.globalAlpha = alpha * a; ctx.drawImage(turnB, sx(j) * ATL, sy * ATL, cw * ATL, ch * ATL, -T.cx, T.floor * (1 - ys), cw, ch * ys); } };
-  const F = onShow(T, i, f, P2.chat || 0);
-  neck(T, i, f, chatIn, alpha, w.sprite, F);
+  ctx.setTransform(k, 0, 0, k, offX, offY); ctx.translate(s.x + swing * 3 * sign * P2.dir * ts + w.fx * s.h * 0.5, s.base); ctx.scale(up * ts, ts); ctx.translate(0, -T.floor); // scaleX is only ever the mirror
+  ctx.translate(0, T.floor * 0.5); ctx.rotate(swing * 0.03 * sign + w.fr * 0.25); ctx.translate(0, -T.floor * 0.5); // the weight shifts with the turn
+  const stepIn = win(f, 0.4, 0.52), stepOut = win(f, 0.5, 0.62), chatIn = win(P2.chat, 0.44, 0.5), chatOut = win(P2.chat, 0.5, 0.56);
+  const body = (j, a) => { if (a > 0.004) { const ys = j === 5 ? talkSy(T) : 1; ctx.globalAlpha = alpha * a; ctx.drawImage(A.bodies, j * cw * A.bs, A.by * A.bs, cw * A.bs, ch * A.bs, -T.cx, T.floor * (1 - ys), cw, ch * ys); } };
+  neck(T, i, f, chatIn, alpha, w.sprite, onShow(T, i, f, P2.chat || 0));
   body(i, (1 - stepOut) * (1 - chatOut)); body(i + 1, stepIn * (1 - chatOut)); body(5, chatIn);
   // the talking pose (5) steps in like the turn frames: it is fully drawn over an opaque old pose before the old one fades. It used to
   // cross-fade (both half see-through), so the desk screen showed through faces and caps whenever a bot started or stopped talking.
-  // head: x follows the body frame on show; y is one level for every yaw (round 13, see HEAD_JOIN), so the leading head never lifts off a lagging body.
-  // Round 11: attach sinks HEAD_SINK below the collar. No vertical lead, no clip (a fixed clip cut through scarves and long hair). Leftover torso in the head cells was cleared in the atlas; the body opening was filled with hoodie color so a skin bar no longer shows on the chest.
-  const hx = F.head[0], nk = T.frames[4].neck + HEAD_SINK;
-  const hB = Math.min(4, P2.hb), hi = Math.min(3, hB | 0), hf = hB - hi, hIn = win(hf, 0.4, 0.52), hOut = win(hf, 0.5, 0.62), hk = T.headScale * (T.sprites[row] || T.sprites[0]).sc, hr = w.tilt * 0.06 + nod * P2.dir + swing * 0.05 * sign;
-  ctx.save(); ctx.translate(hx - T.cx, nk); ctx.rotate(hr); ctx.translate(0, Math.max(0, nod) * 18); // the nod dips the chin, never lifts the head off the collar
-  const dw = hw * hk, dh = hh * hk, ax = T.anchor[0], ox = -ax * hk, oy = -(HEAD_JOIN[row] || T.anchor[1]) * hk;
-  const head = (j, a) => { if (a <= 0.004) return; ctx.globalAlpha = alpha * a; if (j === 0 && up < 0) { ctx.save(); ctx.scale(-1, 1); ctx.drawImage(turnH, 0, row * hh * ATL, hw * ATL, hh * ATL, ox, oy, dw, dh); ctx.restore(); } else ctx.drawImage(turnH, j * hw * ATL, row * hh * ATL, hw * ATL, hh * ATL, ox, oy, dw, dh); }; // the back head stays as the bust painted it, on either side
+  // head: one level for every yaw (round 13, see HEAD_JOIN); sideways it glides from pose to pose (v1.3: it used to hop with the body frame)
+  const hB = Math.min(4, P2.hb), hi = Math.min(3, hB | 0), hf = hB - hi, X = T.frames, hx0 = X[hi].head[0] + (X[hi + 1].head[0] - X[hi].head[0]) * hf, hx = hx0 + (X[5].head[0] - hx0) * win(P2.chat, 0, 1), nk = T.frames[4].neck + HEAD_SINK;
+  const hIn = win(hf, 0.4, 0.52), hOut = win(hf, 0.5, 0.62), hk = A.hk, hr = w.tilt * 0.06 + w.look * 0.05 + w.fr * 0.9 + nod * P2.dir + swing * 0.05 * sign + (working ? Math.sin(t * 2.6 + w.ph) * 0.014 : 0) + (err ? 0.1 : 0);
+  ctx.save(); ctx.translate(hx - T.cx, nk); ctx.rotate(hr); ctx.translate(0, Math.max(0, nod) * 18 + Math.sin(t * 1.7 + w.ph) * 0.45 + (err ? 2 : 0)); // the nod dips the chin, never lifts the head off the collar
+  const dw = hw * hk, dh = hh * hk, ox = -T.anchor[0] * hk, oy = -A.join * hk;
+  const head = (j, a) => { if (a <= 0.004) return; ctx.globalAlpha = alpha * a; const sx = j * hw * A.hs, sy = A.hy * A.hs; if (j === 0 && up < 0) { ctx.save(); ctx.scale(-1, 1); ctx.drawImage(A.heads, 0, sy, hw * A.hs, hh * A.hs, ox, oy, dw, dh); ctx.restore(); } else ctx.drawImage(A.heads, sx, sy, hw * A.hs, hh * A.hs, ox, oy, dw, dh); }; // the back head stays as painted, on either side
   head(hi, (1 - hOut) * (1 - chatOut)); head(hi + 1, hIn * (1 - chatOut)); head(5, chatIn);
   ctx.restore(); ctx.globalAlpha = 1;
   P();
-  w.box[0] = s.x - cw * ts / 2; w.box[1] = s.base + (nk - T.floor + oy) * ts; w.box[2] = s.x + cw * ts / 2; w.box[3] = s.base;
-  w.hx = s.x; w.hy = w.box[1];
+  w.box[0] = s.x - cw * ts * 0.36; w.box[1] = s.base + (nk - T.floor - (A.join - headTop(w.sprite)) * hk) * ts; w.box[2] = s.x + cw * ts * 0.36; w.box[3] = s.base;
+  w.hx = s.x; w.hy = w.box[1]; w.hs = hk * ts; // hs: head scale, for the animation check (D.heads)
 }
-function drawSeated(w, t) {
-  const a = w.pose.a, s = w.seat;
-  if (a < 1) { drawBust(w, t); if (a > 0) { ctx.setTransform(1, 0, 0, 1, 0, 0); blit(s.patch); } } // patch: the chair's own item is skipped while s.self
-  if (a > 0) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = a; blit(s.ncP); ctx.globalAlpha = 1; drawFrame(w, t, a); }
+const headTop = row => L.sprites[row].cal.ht; // the top of the head in its cell
+const seatTop = w => w.seat.base + (L.turn.frames[4].neck + HEAD_SINK - L.turn.floor - (w.art.join - headTop(w.sprite)) * w.art.hk) * w.seat.ts; // where the head's top is when he sits in his office chair
+const standTop = (w, y) => { const hu = hAt(y), sp = L.sprites[w.sprite]; return y - hu * LEG_H + hu * 0.035 - (sp.hemF[0] * w.art.front.height - sp.cal.f[1]) * w.art.px('f', hu / UP); }; // ... and when he stands at floor line y
+const drawSeated = (w, t) => drawFrame(w, t, 1);
+// a bot on a lounge pouf (lounge.js): kk = how far down it is. Getting up or down, it steps to the seat first, then the sitting picture takes over
+function drawOnPouf(w, t, i, kk) {
+  const S0 = LOUNGE.SEATS[i], sm = v => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); }, a = sm((kk - 0.5) / 0.4), e = sm(kk / 0.62);
+  const sitTop = S0.y + (95 - (w.art.join - headTop(w.sprite)) * w.art.hk - 235) * FURN.scaleAt(S0.y), low = Math.max(0, sitTop - standTop(w, S0.y)) / (hAt(S0.y) * LEG_H); // how far the knees bend before the sitting picture takes over, so the heads meet
+  if (a < 1) { const v = w.seat.bag && !(w.walk && w.walk.trip && w.walk.sitK > 0) ? w.seat.feet : [w.walk.x, w.walk.y], [X, Y] = lerp2(v, [S0.x + S0.dir * 2, S0.y], e); drawWalker(w, t, 1 - sm((kk - 0.66) / 0.3), [X, Y, low * sm((kk - 0.12) / 0.36), 0]); }
+  if (a <= 0) return;
+  const q = i < 2 ? chess.lean(i) : { lean: 0.03, slide: 0, nod: 0.02 + 0.03 * Math.sin(t * 0.37 + w.ph) }, A = w.art;
+  P(); ctx.globalAlpha = a; const [hx, hy] = LOUNGE.drawSitter(ctx, S0, A, { lean: q.lean, slide: q.slide, nod: q.nod + Math.sin(t * 0.9 + w.ph) * 0.012, join: A.join, hk: A.hk, t, ph: w.ph }); if (i === 2) LOUNGE.restArm(ctx, S0, A.colors, q.lean, 0); ctx.globalAlpha = 1;
+  const top = hy + (headTop(w.sprite) - 45) * A.hk * FURN.scaleAt(S0.y); w.box[0] = S0.x - 34; w.box[1] = top; w.box[2] = S0.x + 34; w.box[3] = S0.y; w.hx = hx; w.hy = top; w.hs = A.hk * FURN.scaleAt(S0.y);
 }
-// a bean bag: front bust + sitting legs, sunk a little into the bag. `alpha` crossfades with the standing walker
-function drawOnBag(w, t, bag, alpha, lean) {
-  const im = fronts[w.sprite], sprite = L.sprites[w.sprite], hu = loungeHu(bag.y) * 0.98 * im.height / 216, ar = im.width / im.height, ww = hu * ar, hem = sprite.hemF, [x, seat] = bag.sit;
-  const hip = seat - hu * 0.05 + Math.sin(t * 1.9 + w.ph) * hu * 0.006 + (1 - lean) * hu * 0.16;
-  ctx.globalAlpha = alpha; P();
-  drawLegSet('sit', 0, x, hip, hip + hu * 0.27, hu, ww, 1);
-  ctx.save(); ctx.translate(x, hip + hu * 0.04); ctx.rotate(bag.tilt + Math.sin(t * 0.8 + w.ph) * 0.012); ctx.drawImage(im, -ww * hem[2], -hu * hem[0], ww, hu); ctx.restore();
-  ctx.globalAlpha = 1;
-  const top = hip + hu * 0.04 - hu * hem[0];
-  if (alpha > 0.5) { w.box[0] = x - ww / 2; w.box[1] = top; w.box[2] = x + ww / 2; w.box[3] = hip + hu * 0.27; w.hx = x; w.hy = top; }
-}
-function drawDash(w, t) { // full-body art on her bean bag: laptop while working, mug when idle
-  const s = w.seat, working = busy(w), im = working ? dashImg.laptop : dashImg.mug, Hd = loungeHu(s.bag.y) * 1.18, Wd = Hd * im.width / im.height, x = s.x + (working ? -6 : 2), y = s.base + Hd * 0.3;
-  const bob = working ? Math.abs(Math.sin(t * 10.5 + w.ph)) * Hd * 0.004 : Math.sin(t * 1.5 + w.ph) * Hd * 0.006; // tiny typing bob, or breathing
-  P(); ctx.globalAlpha = 0.34; ctx.drawImage(shadowSpr, x - Wd * 0.4, y - Hd * 0.09, Wd * 0.8, Hd * 0.13); ctx.globalAlpha = 1;
-  ctx.drawImage(im, x - Wd / 2, y - Hd - bob, Wd, Hd);
-  if (working) {
-    const [gx, gy] = L.dash.glow, r = Hd * (0.3 + 0.02 * Math.sin(t * 3.1)); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (0.3 + 0.1 * Math.sin(t * 2.2 + w.ph)) * (0.6 + 0.6 * env.n);
-    ctx.drawImage(screenGlow, x - Wd / 2 + Wd * gx - r, y - Hd + Hd * gy - r, r * 2, r * 2); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-  }
-  else curl(x - Wd / 2 + Wd * L.dash.mugAt[0], y - Hd + Hd * L.dash.mugAt[1], 0.75, w.ph, t); // her mug, while it's idle time
-  w.box[0] = x - Wd / 2; w.box[1] = y - Hd; w.box[2] = x + Wd / 2; w.box[3] = y; w.hx = x; w.hy = y - Hd;
-}
+function drawChess(t) { P(); chess.draw(ctx, k, OFFICE.lounge.glow, i => { const o = occupant(i); if (!o) return null; const u = Math.max(0, Math.min(1, (o.k - 0.5) / 0.4)); return { alpha: u * u * (3 - 2 * u), colors: o.w.art.colors }; }); }
 // painted legs (art/bots/walking/legs.png): cell scaled from the body height, hip line at `hip`, sole on `floor`; waist fits the hoodie hem
 function drawLegSet(set, i, x, hip, floor, hu, ww, face) {
   const G = L.legs, [cw, ch] = G.cell, c = G[set][i], foot = G[set + 'Foot'][i], H = (floor - hip) / (foot - G.hip), W = 0.6 * ww / G.waist * Math.min(1, 1.1 * H / (hu * 0.6)), top = hip - G.hip * H;
   if (face > 0) { ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(legImg, c[0], c[1], cw, ch, -W / 2, top, W, H); ctx.restore(); } // the sheet faces left
   else ctx.drawImage(legImg, c[0], c[1], cw, ch, x - W / 2, top, W, H);
 }
-const LEG_H = 0.33; // hip to sole, in upper-body heights
-function drawUpper(w, g, front, face, x, hip, hu0, sway, alpha, side) {
-  const sprite = L.sprites[w.sprite], S = side && sideImg && L.walkSide.hem[w.sprite];
-  ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, hip + hu0 * 0.035); ctx.rotate(sway); if (face < 0) ctx.scale(-1, 1);
-  if (S) { // profile: one cell of walk-side.webp, painted facing right
-    const [cw, ch] = L.walkSide.cell, hu = hu0 * ch / 216, ww = hu * cw / ch;
-    ctx.drawImage(sideImg, w.sprite * cw, 0, cw, ch, -ww * S[2], -hu * S[0], ww, hu); ctx.restore();
-    return hip + hu0 * 0.035 - hu * S[0] + hu * 0.12; // the cell has headroom above the head
-  }
-  const im = front ? fronts[w.sprite] : sprites[w.sprite], hem = front ? sprite.hemF : sprite.hem, hu = hu0 * im.height / 216, ww = hu * im.width / im.height;
-  ctx.drawImage(im, -ww * hem[2], -hu * hem[0], ww, hu);
-  ctx.restore();
-  return hip + hu0 * 0.035 - hu * hem[0];
+const LEG_H = 0.5; // hip to sole, in upper-body heights (v1.3: 0.33 left a bot much shorter standing than sitting)
+function drawUpper(w, g, front, face, x, hip, hu0, sway, alpha, side) { // every view at the scale that gives the same head (artOf), with the top of the head at one height
+  const sp = L.sprites[w.sprite], A = w.art, ts = hu0 / UP, S = side && A.side && L.walkSide.hem[w.sprite], view = S ? 's' : front ? 'f' : 'b', q = A.px(view, ts), hemF = (sp.hemF[0] * A.front.height - sp.cal.f[1]) * A.px('f', ts);
+  const im = S ? A.side : front ? A.front : A.back, hem = S || (front ? sp.hemF : sp.hem), [iw, ih] = S ? L.walkSide.cell : [im.width, im.height], up = (hem[0] * ih - sp.cal[view][1]) * q;
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, hip + hu0 * 0.035 + up - hemF); ctx.rotate(sway); if (face < 0) ctx.scale(-1, 1); // profile cells are painted facing right
+  ctx.drawImage(im, S ? A.sx : 0, 0, iw, ih, -iw * q * hem[2], -ih * q * hem[0], iw * q, ih * q); ctx.restore();
+  w.hs = q * sp.cal[view][0]; return hip + hu0 * 0.035 - hemF;
 }
-function drawWalker(w, t, alpha = 1) {
-  const g = w.walk, moving = g.phase === 'go' || g.phase === 'back', front = g.front, x = g.x, lift = g.lift || 0, f = g.y - lift, hu = (g.phase === 'hang' || g.phase === 'petting' ? loungeHu : hAt)(g.y), ww = hu * 0.64, cyc = g.stride / (Math.PI * 2); // lift: up the book ladder
-  const petting = g.phase === 'petting', crouch = petting ? 0.34 + Math.sin(t * 7) * 0.04 : 0, bag = g.trip?.spot?.bag && g.sitK > 0 ? g.trip.spot : null, sk = bag ? g.sitK * g.sitK * (3 - 2 * g.sitK) : 0;
+function drawWalker(w, t, alpha = 1, at = null) { // at: [x, y, crouch, lift] instead of where he walks (sitting down, getting up)
+  const g = w.walk || STILL, moving = g.phase === 'go' || g.phase === 'back', front = g.front, x = at ? at[0] : g.x, gy = at ? at[1] : g.y, lift = (g.lift || 0) + (at && at[3] || 0), f = gy - lift, hu = hAt(gy), ww = hu * 0.64, cyc = g.stride / (Math.PI * 2); // lift: up the book ladder
+  const petting = g.phase === 'petting', crouch = petting ? (0.34 + Math.sin(t * 7) * 0.04) * ease(Math.max(0, Math.min(1, g.t / 0.45, (3.8 - g.t) / 0.45))) : at && at[2] || 0;
   let set = front ? 'front' : 'back', i = 0;
   if (moving || g.climb) { set = moving ? g.legs : 'back'; const n = L.legs[set].length; i = ((cyc * n) % n + n) % n | 0; }
   // on the ladder: a small push on every rung (zero at each cycle's first frame) and the body leans to the reaching hand; still on the ladder, no idle bob
   const bob = g.climb ? -Math.abs(Math.sin(g.stride)) * hu * 0.012 : lift > 0 ? 0 : moving ? Math.sin(g.stride * 2) * hu * 0.006 : g.phase === 'hang' ? Math.sin(t * 2.3 + w.ph) * hu * 0.005 : Math.sin(t * 2 + w.ph) * hu * 0.004;
-  const foot = L.legs[set + 'Foot'][i], ref = L.legs[set === 'side' ? 'sideFoot' : set + 'Foot'][0]; // side frames carry their own hip drop
-  const hip = f - hu * LEG_H * (1 - crouch) * (foot - L.legs.hip) / (ref - L.legs.hip) + bob;
+  const hip = f - hu * LEG_H * (1 - crouch) + bob; // one hip height for every step (v1.3: it followed each leg picture, which made the head hop about 4 px a step)
   const sway = g.climb ? Math.sin(g.stride) * 0.035 : moving ? Math.sin(g.stride) * 0.03 : g.phase === 'talk' ? Math.sin(t * 3.2) * 0.03 : petting ? 0.16 * g.face + Math.sin(t * 7) * 0.03 : 0;
-  if (sk < 1) {
-    P(); ctx.globalAlpha = 0.42 * alpha * (1 - sk) * Math.max(0.25, 1 - lift / 80); ctx.drawImage(shadowSpr, x - ww * 0.42, g.y - hu * 0.05, ww * 0.84, hu * 0.11);
-    ctx.globalAlpha = alpha * (1 - sk); drawLegSet(set, i, x, hip, f, hu, ww, g.face);
-    let top;
-    if (g.fade > 0 && g.prev) { const m = g.fade / FADE; drawUpper(w, g, g.prev.front, g.prev.face, x, hip, hu, sway, m, g.prev.side && moving); top = drawUpper(w, g, front, g.face, x, hip, hu, sway, 1 - m * 0.5, g.side && moving); }
-    else top = drawUpper(w, g, front, g.face, x, hip, hu, sway, 1, g.side && moving);
-    if (g.holding && !(g.side && moving)) drawHeld(w, g, x, hip, hu, t);
-    ctx.globalAlpha = 1;
-    w.box[0] = x - ww / 2; w.box[1] = top; w.box[2] = x + ww / 2; w.box[3] = f;
-    w.hx = x; w.hy = top;
-  }
-  if (bag) drawOnBag(w, t, bag, sk, sk);
+  P(); ctx.globalAlpha = 0.42 * alpha * Math.max(0.25, 1 - lift / 80); ctx.drawImage(shadowSpr, x - ww * 0.42, gy - hu * 0.05, ww * 0.84, hu * 0.11);
+  ctx.globalAlpha = alpha; drawLegSet(set, i, x, hip, f, hu, ww, g.face);
+  let top;
+  if (g.fade > 0 && g.prev) { const m = g.fade / FADE; drawUpper(w, g, g.prev.front, g.prev.face, x, hip, hu, sway, m, g.prev.side); top = drawUpper(w, g, front, g.face, x, hip, hu, sway, 1 - m * 0.5, g.side); }
+  else top = drawUpper(w, g, front, g.face, x, hip, hu, sway, 1, g.side);
+  if (g.holding && !g.side) drawHeld(w, g, x, hip, hu, t);
+  ctx.globalAlpha = 1;
+  w.box[0] = x - ww / 2; w.box[1] = top; w.box[2] = x + ww / 2; w.box[3] = f;
+  w.hx = x; w.hy = top;
   if (g.demo && g.phase !== 'back' && g.phase !== 'sit') { // demo only: the paper note in hand
     ctx.save(); ctx.translate(x + g.face * ww * 0.36, hip - hu * 0.45); ctx.rotate(-0.25 * g.face + Math.sin(t * 6) * 0.08);
     ctx.drawImage(noteSpr, -hu * 0.08, -hu * 0.1, hu * 0.16, hu * 0.2); ctx.restore();
   }
 }
+const STILL = { phase: 'rise', front: true, side: false, face: 1, stride: 0, x: 0, y: 0, legs: 'front' };
 function drawWorker(w, t) {
   const g = w.walk, s = w.seat;
+  if (g && g.trip && g.trip.spot.bag && g.sitK > 0) return drawOnPouf(w, t, lng.bags.indexOf(g.trip.spot), g.sitK);
   if (s.roam) { if (!g || g.phase === 'rise' || g.phase === 'sit') return drawLoiter(w, t); return drawWalker(w, t); }
-  if (s.bag) { if (!g || g.phase === 'rise' || g.phase === 'sit') { drawDash(w, t); return; } return drawWalker(w, t); }
+  if (s.bag) { if (!g || g.phase === 'rise' || g.phase === 'sit') return drawOnPouf(w, t, s.idx, !g ? 1 : g.phase === 'rise' ? 1 - Math.min(1, g.t / SIT_T) : Math.min(1, g.t / SIT_T)); return drawWalker(w, t); }
   if (!g || g.phase === 'rise' || g.phase === 'settle') return drawSeated(w, t);
   if (g.phase === 'stand' || g.phase === 'sit') { // dissolve between the chair pose and the standing body, the plate chair comes back under it
-    const a = w.pose.a; ctx.setTransform(1, 0, 0, 1, 0, 0); if (a > 0) { ctx.globalAlpha = a; blit(s.ncP); ctx.globalAlpha = 1; drawFrame(w, t, a); }
-    return drawWalker(w, t, 1 - a);
+    // the standing body appears with its head exactly where the seated head is, then steps down to the floor (and the other way round)
+    const a = w.pose.a, u = Math.max(0, Math.min(1, ((1 - a) - 0.45) / 0.55)), e = u * u * (3 - 2 * u), b = Math.min(1, (1 - a) / 0.4); if (a > 0) drawFrame(w, t, Math.min(1, a / 0.55));
+    return drawWalker(w, t, b, [g.x, g.y, 0, (standTop(w, g.y) - seatTop(w)) * (1 - e)]);
   }
   drawWalker(w, t);
 }
 function drawLoiter(w, t) { // a kitchen bot at its home spot between trips: the full standing body, breathing, now and then looking the other way
-  const s = w.seat, x = s.feet[0], f = s.feet[1], hu = loungeHu(f), ww = hu * 0.64, face = w.dogLook && dogs.some(d => d.by === w) ? w.dogLook : Math.sin(t * 0.11 + w.ph * 3) > 0 ? 1 : -1; // looks at a dog that came to say hi
+  const s = w.seat, x = s.feet[0], f = s.feet[1], hu = hAt(f), ww = hu * 0.64, face = w.dogLook && dogs.some(d => d.by === w) ? w.dogLook : Math.sin(t * 0.11 + w.ph * 3) > 0 ? 1 : -1; // looks at a dog that came to say hi
   const hip = f - hu * LEG_H + Math.sin(t * 2 + w.ph) * hu * 0.004;
   P(); ctx.globalAlpha = 0.42; ctx.drawImage(shadowSpr, x - ww * 0.42, f - hu * 0.05, ww * 0.84, hu * 0.11); ctx.globalAlpha = 1;
   drawLegSet('front', 0, x, hip, f, hu, ww, face);
@@ -1690,7 +1693,7 @@ function layoutLabels() {
     const bm = labelBitmap(w);
     w.lw = bm.width - bm.pad * 2; w.lh = bm.height - bm.pad * 2;
     w.lx = offX + w.hx * k - w.lw / 2; w.ly = offY + w.hy * k - w.lh - 3 * dpr;
-    if (w.seat.desk.id === 'numbers' && !w.walk) w.ly = Math.min(w.ly, offY + 504 * k - w.lh); // above the monitors: the portfolio total needs the top of its glass
+    if (w.seat.desk.id === 'numbers' && !w.walk) w.ly = Math.min(w.ly, offY + 484 * k - w.lh); // above the monitors: the portfolio total needs the top of its glass
     const m = 5 * dpr * qual.scale; w.lx = Math.max(m, Math.min(cv.width - w.lw - m, w.lx)); // tags at the screen edges stay fully on screen
     const bt = bubbleText(w); w.bh = bt ? bubbleBitmap(bt, !!w.walk || !!w.sayNow).height * 0.9 : 0; // the bubble sits on top of the tag
     order.push(w);
@@ -1726,14 +1729,15 @@ function sortItems() { // painter's order by plate depth; returns how many are o
     if (it.t === 12) { it.k = deskBooksAt(it.r.seat).k; continue; }
     if (it.t !== 3) continue;
     const w = it.r, g = w.walk, s = w.seat;
-    if (s.bag && (!g || g.phase === 'rise' || g.phase === 'sit')) { it.k = s.bag.depth + 1; if (g) walking++; continue; }
+    s.self = !g || g.phase === 'rise' || g.phase === 'settle'; // his own picture has the chair in it; otherwise the empty chair shows
+    if (s.bag && (!g || g.phase === 'rise' || g.phase === 'sit')) { it.k = s.bag.depth + 0.2; if (g) walking++; continue; }
     if (s.roam && (!g || g.phase === 'rise' || g.phase === 'sit')) { it.k = zoneKey(s.feet[0], s.feet[1], hAt(s.feet[1]) * 0.32); if (g) walking++; continue; }
     if (!g) it.k = s.clip + 0.1; // behind its own chair back (the bust), or carrying its own chair (turn frames)
     else {
       walking++;
       const b = g.trip?.spot?.bag ? g.trip.spot : null;
       if (g.phase === 'rise' || g.phase === 'stand' || g.phase === 'sit' || g.phase === 'settle') it.k = s.clip + 0.1;
-      else if (b && g.phase === 'hang') it.k = b.depth + 1;
+      else if (b && g.phase === 'hang' && g.sitK > 0) it.k = b.depth + 0.2;
       else it.k = zoneKey(g.x, g.y, hAt(g.y) * 0.32); // by foot y (and a desk zone only between its back and front edges)
     }
   }
@@ -1757,6 +1761,7 @@ function drawItem(it, t, redraw) {
     case 10: drawKitchen(t); break;
     case 11: drawShelfBooks(); break;
     case 12: drawDeskBooks(it.r); break;
+    case 14: drawChess(t); break;
     case 13: banner.draw(ctx, env.n, Date.now(), { k, ox: offX, oy: offY }); break; // drawn at the canvas's own pixels
   }
 }
@@ -1788,6 +1793,7 @@ function render(t, dt) {
   for (let i = 0; i < items.length; i++) drawItem(items[i], t, redraw);
   drawErrorGlows(t);
   fx.lamps(ctx, t, env, lampTint);
+  if (picked) { const w = workers.get(picked); if (w) { P(); const b = w.box; ctx.strokeStyle = 'rgba(90,200,255,.9)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse((b[0] + b[2]) / 2, b[3] - 3, (b[2] - b[0]) * 0.62, 7, 0, 0, 7); ctx.stroke(); } }
   if (layoutDirty || walking) { layoutLabels(); layoutDirty = false; }
   if (!NOTAGS) drawLabels();
 }
@@ -1808,6 +1814,7 @@ function staticBox(it) {
   switch (it.t) {
     case 0: return [r.bx, r.by, r.bx + r.wc.width, r.by + r.wc.height];
     case 1: case 2: return r.patch ? patchBox(r.patch) : null;
+    case 14: return dev(...LOUNGE.TABLE_BOX);
     case 4: return patchBox(over[r]);
     case 7: return dev(CK.x - 30, CK.y - 30, CK.x + CK.w + 30, CK.y + CK.h + 30);
     case 9: return dev(r.x, r.y, r.x + r.w, r.y + r.h);
@@ -1821,9 +1828,9 @@ function staticBox(it) {
 function workerBox(w) { const b = w.box, a = dev(b[0] - 14, b[1] - 14, b[2] + 14, b[3] + 14); return w.bot.status === 'error' && !w.walk ? union(a, glowBox(w.seat)) : a; }
 function moverBox(w) { // generous box round a bot that is turning or walking, computed before it is drawn
   const g = w.walk, s = w.seat, half = s.ts ? L.turn.cell[0] * s.ts * 0.56 : s.h * 0.8, seat = dev(s.x - half, s.top - s.h * 0.5, s.x + half, s.base + 12);
-  if (!g || g.phase === 'rise' || g.phase === 'settle') return seat;
-  const hu = hAt(g.y), body = dev(g.x - hu * 0.7, g.y - hu * 1.5, g.x + hu * 0.7, g.y + hu * 0.14), bag = g.trip?.spot?.bag ? g.trip.spot : null;
-  if (bag) return union(body, dev(bag.sit[0] - hu * 0.8, bag.sit[1] - hu * 1.2, bag.sit[0] + hu * 0.8, bag.sit[1] + hu * 0.4));
+  if (!g || g.phase === 'rise' || g.phase === 'settle') return s.bag ? dev(s.x - 90, s.base - 190, s.x + 90, s.base + 10) : seat;
+  const hu = hAt(g.y), body = dev(g.x - hu * 0.7, g.y - (g.lift || 0) - hu * 1.6, g.x + hu * 0.7, g.y + hu * 0.14), bag = g.trip?.spot?.bag ? g.trip.spot : null;
+  if (bag) return union(body, dev(bag.sit[0] - 62, bag.sit[1] - 190, bag.sit[0] + 62, bag.sit[1] + 8));
   return g.phase === 'stand' || g.phase === 'sit' ? union(body, seat) : body;
 }
 // only things really in motion repaint every frame; a bot standing in the lounge or holding a pose is refreshed with its patch of the room
@@ -1890,6 +1897,7 @@ function renderLite(t, dt) {
     if (moving(w)) { const b = moverBox(w); dirty.push(w.db ? union(w.db, b) : b); w.db = b; movers++; }
     else if (w.db) { dirty.push(w.db); w.db = null; }
   }
+  if (chess.moving()) dirty.push(dev(LOUNGE.TABLE_BOX[0] - 20, LOUNGE.TABLE_BOX[1] - 20, LOUNGE.TABLE_BOX[2] + 20, LOUNGE.TABLE_BOX[3]));
   for (const d of dogs) {
     if (d.pose === 'happy' && (d.lt = (d.lt || 0) + dt) < 0.1) continue; // lite: the happy wiggle updates 10 times a second, walking every frame
     d.lt = 0;
@@ -1928,8 +1936,20 @@ function renderLite(t, dt) {
 // ---------- input ----------
 const toPlate = ev => [(ev.clientX * dpr * qual.scale - offX) / k, (ev.clientY * dpr * qual.scale - offY) / k];
 const hit = ev => { const [x, y] = toPlate(ev); let best = null; for (const w of workers.values()) { const b = w.box; if (b && x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && (!best || b[3] > best.box[3])) best = w; } return best; };
-cv.addEventListener('click', ev => { if (!S) return; const w = hit(ev); if (w) showCard(S, w.bot.id, [ev.clientX, ev.clientY], deskInfo); else hideCard(); });
+const EDIT = q.get('edit') === '1'; let picked = null; // Bot Deck's City editor shows this page in a frame: a click picks the bot there instead of opening its card
+cv.addEventListener('click', ev => { if (!S) return; const w = hit(ev); if (EDIT) { if (w) tell({ type: 'ac-pick', id: w.bot.id }); return; } if (w) showCard(S, w.bot.id, [ev.clientX, ev.clientY], deskInfo); else hideCard(); });
 cv.addEventListener('mousemove', ev => { cv.style.cursor = hit(ev) ? 'pointer' : 'default'; });
+const tell = m => { if (parent !== window) parent.postMessage(m, location.origin); };
+// new settings without a reload: who sits where, looks, desks, lounge. Used by the editor; only a page from this same address is listened to
+function applySettings(raw) {
+  setSettings(raw); chess = LOUNGE.makeChess({ rnd, think: OFFICE.chess.think, player: i => OFFICE.chess.on && !!sitterAt(i), say: loungeSay }, mk); D.chess = chess;
+  for (const w of wl) { if (BK.run && BK.run.w === w) abortRun(BK.run); if (w.chatting) endIf(w); w.walk = null; w.sayNow = null; Object.assign(w.pose, { b: 0, hb: 0, dur: 0, hold: 0, chat: 0, chatTo: 0, nod: 0, done: null, after: null }); }
+  cutMasks(); baseKey = ''; if (S) assign(S.bots || []); fullPaint = true; layoutDirty = true; tellOffice();
+}
+function tellOffice() { tell({ type: 'ac-office', version: VERSION, bots: wl.map(w => ({ id: w.bot.id, name: w.bot.name, num: w.bot.num, seat: w.seat.id2 || 'standing', look: w.sprite })), all: ((S && S.bots) || []).filter(b => b.status !== 'moved_out').map(b => ({ id: b.id, name: b.name, num: b.num, sub: BOTS.subBotName.test(b.name) || BOTS.subBotName.test(b.live_name || ''), retired: BOTS.retiredName.test(b.name) })) }); }
+addEventListener('message', ev => { if (ev.origin !== location.origin || !ev.data) return; if (ev.data.type === 'ac-settings') applySettings(ev.data.settings); if (ev.data.type === 'ac-mark') picked = ev.data.id || null; if (ev.data.type === 'ac-hello' && S) tellOffice(); });
+D.applySettings = applySettings; D.settings = () => OFFICE;
+D.heads = () => wl.map(w => ({ name: w.bot.name, x: +w.hx.toFixed(2), y: +w.hy.toFixed(2), s: +(w.hs || 0).toFixed(4), phase: w.walk ? w.walk.phase : 'seat', floor: w.walk ? +w.walk.y.toFixed(1) : w.seat.base })); // animation check: every head's place and size this frame
 const mb = document.getElementById('music');
 mb.onclick = () => { const on = window.AC.music.toggle(); mb.setAttribute('aria-pressed', on); mb.textContent = on ? '♪ lofi on' : '♪ lofi off'; };
 
@@ -1945,7 +1965,7 @@ function setQuality(lv, now) {
 // back from lite to the full picture (a computer that had only been paused): the full-size room pictures and pose sheets come back
 function unshrink() {
   Promise.all([img('plate-dusk.webp'), img('plate-night.webp'), img(L.turn.bodies), img(L.turn.heads)])
-    .then(([d, n, b, h]) => { if (qual.lite) return; plates = { dusk: d, night: n }; turnB = b; turnH = h; ATL = 1; baseKey = ''; hiLoading = false; maybeHi(); }).catch(() => {});
+    .then(([d, n, b, h]) => { if (qual.lite) return; plates = { dusk: d, night: n }; turnB = b; turnH = h; ATL = 1; refreshArt(); baseKey = ''; hiLoading = false; maybeHi(); }).catch(() => {});
 }
 // lite draws at most 1280 wide, so the 2560-wide room pictures and the pose sheets only cost memory at full size there.
 // Shrinks them once (about 42 MB less on a TV); the originals are released. A TV stays in lite; a computer that only fell into lite
@@ -1955,7 +1975,8 @@ function shrinkForLite() {
   const shrink = (im, w, h) => { const c = mk(w, h), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h); return c; };
   const old = [plates.dusk, plates.night, turnB, turnH];
   plates = { dusk: shrink(plates.dusk, PW, PH), night: shrink(plates.night, PW, PH), small: true };
-  turnB = shrink(turnB, Math.round(turnB.width / 2), Math.round(turnB.height / 2)); turnH = shrink(turnH, Math.round(turnH.width / 2), Math.round(turnH.height / 2)); ATL = 0.5;
+  artC.clear(); turnB = shrink(turnB, Math.round(turnB.width / 2), Math.round(turnB.height / 2)); turnH = shrink(turnH, Math.round(turnH.width / 2), Math.round(turnH.height / 2)); ATL = 0.5;
+  refreshArt();
   for (const i of old) { const n = IMGS.indexOf(i); if (n >= 0) IMGS.splice(n, 1); if (i.src) i.src = ''; }
   baseKey = '';
 }
@@ -1970,7 +1991,7 @@ function frame(now) {
     w.tiltA += dt; w.tilt = w.tiltA < 1.8 ? Math.sin(w.tiltA / 1.8 * Math.PI) * w.tiltDir : 0;
   }
   maybeDemo(t); if (pending.length) pump(now);
-  stepChat(dt); stepAmbient(dt); stepBooks(dt);
+  stepChat(dt); stepAmbient(dt); stepLounge(dt); stepBooks(dt);
   if (dogs.length) { for (const d of dogs) { dog = d; stepDog(dt); } dog = dogs[0]; }
   if ((labelT -= dt) <= 0) { labelT = LABEL_EVERY; refreshLabels(); }
   const r0 = performance.now();
@@ -2015,8 +2036,8 @@ document.addEventListener('visibilitychange', () => {
 if (q.has('diag')) import('./diag.js'); // ?diag=1: device check instead of the office (see diag.js)
 else {
   resize();
-  load().then(() => fetch(stateUrl(), { credentials: 'same-origin' }))
+  load().then(() => fetch(stateUrl(), window.AC_DATA ? {} : { credentials: 'same-origin' }))
     .then(r => r.status === 401 ? (location.href = '/login') : r.json())
-    .then(s => { if (!s) return; apply(s); connect(); applyFx(); D.quality = qual; fpsT = performance.now(); booted = true; raf = requestAnimationFrame(frame); })
+    .then(s => { if (!s) return; apply(s); tellOffice(); connect(); applyFx(); D.quality = qual; fpsT = performance.now(); booted = true; raf = requestAnimationFrame(frame); })
     .catch(e => { console.error(e); setTimeout(() => location.reload(), 15000); });
 }

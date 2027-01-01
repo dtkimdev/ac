@@ -4,7 +4,7 @@
 // The live version (David, 2026-12-01). Shown as the bare number in small type inside the bookcase clock, above the A / P,
 // and in /published.json "version".
 // Every change that reaches the live site raises it and adds an entry at the top of CHANGELOG.md (rules: AGENTS.md, "Versions").
-export const VERSION = '1.2';
+export const VERSION = '1.3';
 
 // ↻ button on the live site: rings a GitHub workflow that the publisher watches (see main.js setupPagesRefresh).
 // waitSeconds: how long the button watches /published.json (awake computer 2-4 min; asleep, the workflow wakes it after 5 min).
@@ -23,6 +23,7 @@ export const BOTS = {
   // starts with "N." takes seat N. hiddenIds and spriteByNum still apply.
   retiredName: /^old /i,
   subBotName: /^\d+-\d+\./,
+  subBotPrefix: /^\d+-\d+\.\s*/,                        // left off the name tag when David shows a sub-bot (Bot Deck, City)
   seatPrefix: /^(\d+)\./,
   loungeBotIdPrefix: 'e0bf5277-',                      // this bot (bot14 Dashboards) wears the Dashboards art (bots/dash) and visits the blue bean bag
   // bot number -> fixed row in the sprite set (every current bot pinned, David 2026-11-12). A new bot draws a free row by its seed:
@@ -95,7 +96,7 @@ export const BOOKS = {
   passOn: 0,                // chance a run carries books from one desk straight on to another (no ladder); used anyway if the shelf is empty
   pace: 1.7,                // Grok walks this much faster than a stroll on book runs (a handoff every 40 s)
   climb: 130,               // ladder speed, plate px per second
-  reach: 0.62,              // hands at this many upper-body heights above the feet when he takes a book
+  reach: 0.74,              // hands at this many upper-body heights above the feet when he takes a book
   talk: 7, line: 2.3,       // talk at the desk (4 bubbles), and each bubble
   hurry: 28,                // a handoff this long after the last one started keeps the talk to two bubbles, so the next starts in time
   lines: {                  // {b} = the books, {1} {2} = the first and second book

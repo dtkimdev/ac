@@ -48,8 +48,10 @@ Two publishers, one build (`bin/pages-build.sh`): `.github/workflows/publish.yml
 
 ## Character scale, cutouts and monitors (David, 2026-11-19)
 
-- One perspective scale for every standing or walking character: `hAt()` in `public/office2d/main.js`, with heights in `walk.h` in `art/layout.json` (and written by `portable/art/scene.js`). A visitor at a row should match the seated bots there. Seated busts still use the chair-fitted `hsc`.
-- Lounge and kitchen-idle bots use `loungeHu()` so they match seated Grok, not the standing `hAt` at that floor y.
+- **One size rule (v1.3):** how big a bot is depends only on the floor line it is on: `scaleAt(y)` in `public/office2d/furniture.js`. Seated bots, walkers, lounge bots and chairs all use it (`hAt` in `main.js` is the same scale for standing bodies). `layout.json` `sprites[].cal` corrects each character's pictures so the head keeps one size in every view. Never add a second scale for a place or a pose.
+- **One seated picture (v1.3):** `drawFrame()` draws a bot at its desk at rest and while turning. Do not bring back a separate resting picture: the swap between two pictures was the head and scarf jump. After any change to bots or walking run `node portable/test-motion.js`: 0 jumps.
+- **Furniture is drawn, not painted (v1.3):** the room pictures (`plate-*`) are the empty room. Desks, monitors, chairs: `furniture.js`. Carpet, chess table, poufs, players, the game: `lounge.js`, rules in `chess.js` (`node portable/test-chess.js`). The choices David can make (who is shown, seats, looks, desk designs, lounge) are listed in `office.js`; his picks are in `office-settings.js`, written by Bot Deck's City tab on his PC. Do not edit `office-settings.js` by hand and never overwrite it with an older copy.
+- New empty-room pictures: `node portable/art/run-scene.js <out> --bare` (never `--install`: that paints the old furniture back in).
 - Sprite and prop cutouts: run `python3 portable/art/defringe.py` to pull light/white fringe on soft (semi-transparent) edges toward the dark interior colour. Then rebuild baked chairs/monitors with `node portable/art/run-scene.js <out> --install` if those sources changed.
 - Monitor depth is just behind that desk's own chairs (`min(clip) - 0.05`), so the screens paint over the row behind and over the desk-front occluder (and stay running) while that desk's chairs and bots stay in front. Bezels are drawn thin in `pasteMon()` in `scene.js`.
 - The digital clock sits on the top of the bookcase, with the same isometric slant as the left wall (`drawClock` in `main.js`).

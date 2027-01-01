@@ -117,8 +117,6 @@ The whole office as one painting, at dusk and at night, in two sizes (-hi for sc
 | `plate-night.webp` | The office at night (normal screens) | 2560×1440 |
 | `plate-dusk-hi.webp` | The office at dusk, high resolution (big screens) | 3840×2160 |
 | `plate-night-hi.webp` | The office at night, high resolution (big screens) | 3840×2160 |
-| `nochair-dusk.webp` | Empty-seat patches without chairs, dusk (cells: layout.json nochair) | 2996×288 |
-| `nochair-night.webp` | Empty-seat patches without chairs, night | 2996×288 |
 
 ### room/masks/ — Cut-outs (masks)
 
@@ -131,12 +129,6 @@ Shapes that cut one part out of the room picture, so it can be drawn in front of
 | `fg-mask.png` | Window frame, mullions and vines: drawn over the city effects | 1138×379 |
 | `sky-mask.png` | Skyline: clouds and planes pass behind it | 1138×226 |
 | `water-mask.png` | The river through the window (boats stay inside it) | 1296×224 |
-| `boss-mask.png` | Boss desk front: hides bots walking behind it | 416×378 |
-| `desk-fr-mask.png` | Front-right desk front | 468×379 |
-| `table-mask.png` | Lounge coffee table | 184×209 |
-| `bag-r-mask.png` | Red bean bag (left) | 248×191 |
-| `bag-b-mask.png` | Blue bean bag (Dash's seat) | 200×151 |
-| `bag-m-mask.png` | Mustard bean bag (right) | 224×169 |
 | `room-l-mask.png` | Left corner (art tools only, not used by the site) | 275×540 |
 | `room-r-mask.png` | Right corner (art tools only, not used by the site) | 412×446 |
 
@@ -211,6 +203,16 @@ walk-side: every character in profile, for walking sideways. legs: the painted l
 |---|---|---|
 | `walk-side.webp` | Every character in side view, for walking sideways (one cell each) | 3366×284 |
 | `legs.png` | Walking legs, shared by all bots (side, front, back steps) | 1600×300 |
+
+### bots/lounge/ — Sitting in the lounge
+
+The seated three-quarter pose without the office chair, in two layers per character (legs, upper body without the far arm), so a player can lean over the chess board and move one arm. The arm is drawn in code.
+
+**To change:** Made from turning/turn-bodies.webp by portable/art/lounge_bodies.py; run it again after changing that sheet, and put the colours it prints into layout.json "look".
+
+| file | what it is | size |
+|---|---|---|
+| `lounge-bodies.webp` | Legs and upper body, one row per character | 380×4522 |
 
 ### bots/dash/ — Dashboards and their things
 
@@ -292,6 +294,8 @@ Pictures placed on the room floor by config.js PROPS (x, y, w, h in plate pixels
 | `plant-d-lean-flip.png` | Plant layout D (?plants=d), medium cartoon monstera, terracotta pot, right front cluster (round 12) |  |
 | `plant-d-small.png` | Plant layout D (?plants=d), small cartoon monstera, terracotta pot, left front cluster (round 12) |  |
 | `plant-d-small-flip.png` | Plant layout D (?plants=d), small cartoon monstera, terracotta pot, right front cluster (round 12) |  |
+| `chair.png` | Office chair, empty, seen from behind (the turning sheet's chair) | 190×266 |
+| `lounge-props.webp` | Lounge pieces: poufs (cream, orange, blue), table lamp, mug; upper row dusk, lower row night | 1900×600 |
 
 ### Drawn in code (no picture file)
 
@@ -310,12 +314,11 @@ Find the function named in the "code" column (search for it); "tune" is a settin
 
 | item | code | tune |
 |---|---|---|
-| Seated bot (body, head, turning in the chair) | `main.js#drawSeated`, `main.js#drawBust`, `main.js#stepPose` | config.js BEHAVIOR turnEvery |
+| Seated bot (body, head, turning in the chair) | `main.js#drawSeated`, `main.js#stepPose` | config.js BEHAVIOR turnEvery |
 | Walking bot (legs, side view) | `main.js#drawWalker`, `main.js#drawLegSet` | config.js WALK, BEHAVIOR tripEvery |
 | Seated fidgets (lean, stretch, look around) | `main.js#stepFidget` | config.js BEHAVIOR fidgetEvery |
 | Neighbour chats at the desk | `main.js#startChat`, `main.js#stepChat` | config.js CHAT.every, BEHAVIOR deskChat |
 | Kitchen bots (coffee at the machine, mug in hand) | `main.js#drawKitchen`, `main.js#drawHeld`, `main.js#drawLoiter` | config.js LOITER |
-| Dash on the bean bag | `main.js#drawOnBag`, `main.js#drawDash` | config.js BEHAVIOR byBot 14 |
 | Name tags | `main.js#labelBitmap` |  |
 | Speech bubbles | `main.js#bubbleBitmap` | config.js BUBBLE.size (1 = the old size, now 0.8); words: BEHAVIOR deskChat, loungeChat, snacks |
 | Red error glow over a failing bot | `main.js#drawErrorGlows` |  |
@@ -358,6 +361,19 @@ Find the function named in the "code" column (search for it); "tune" is a settin
 |---|---|---|
 | Music button: player, gapless loop, track label | `../audio.js#TRACK` | audio.js TRACK (volume, fade); the file and title: music/ in this pack |
 
+**Furniture**
+
+| item | code | tune |
+|---|---|---|
+| Desks, monitor frames, keyboards, chair shadows | `furniture.js#paint` | office.js DESKS (designs); furniture.js DESK (places) |
+
+**Lounge**
+
+| item | code | tune |
+|---|---|---|
+| Carpet, chess table, poufs | `lounge.js#paint` | office.js RUGS, TABLES, BOARDS, POUFS |
+| Chess game: pieces, moving arms, rules | `lounge.js#makeChess`, `chess.js#think` | office.js chess.think (seconds) |
+
 ### Painted into the room picture (no file of its own)
 
 These are part of `room/plate-*.webp`. They are drawn by the scene builder, then baked into the four plates. See "Changing something painted into the room" above.
@@ -365,12 +381,9 @@ These are part of `room/plate-*.webp`. They are drawn by the scene builder, then
 | item | made by | notes |
 |---|---|---|
 | Floor (wood boards), walls, ceiling | `portable/art/scene.js` | step 1: one clean floor |
-| Desks (black, four legs) and office chairs | `portable/art/scene.js` | DESKS and PLAN: who sits where, desk sizes; step 5: each chair is the turning sheet's office chair from behind (src/chair.png) |
-| Monitor frames on the desks | `portable/art/scene.js` | step 4: drawn round each screen quad (bezel, glass, neck, foot); the screens inside are drawn in code (screens.js) |
 | Kitchen: fridge, stand, coffee machine, kettle, canisters, floor lamp | `portable/art/scene.js` | step 1b: src/gen/kitchen-iso.jpg keyed by props_prep2.py (src/kitchen2-*.png) |
 | Kitchen nook wall (string lights, COFFEE board, wainscot) | `portable/art/scene.js` | step 1b, WS |
 | Skill bookcase (tall, under the clock) with the snack shelf and cabinet | `portable/art/scene.js` | step 1b: src/gen/bookcase.jpg keyed and stretched by props_prep2.py (src/bookcase-*.png); the books on it are drawn in code (main.js drawBooks) |
-| Bean bags (red, blue, mustard), coffee table, rug, floor lamp | `portable/art/scene.js` | step 5b: rug drawn; bags and table from src/bag-*.png, src/table-*.png; their masks (room/masks) are written by the same step |
 | Boss desk | `portable/art/scene.js` | DESKS boss |
 | Window, city skyline, bridges, river (the still view) | `seed painting + portable/art/scene.js` | step 2b redraws the lower window band |
 | Corner repairs (bamboo removed, gaps filled) | `portable/art/room.js` | run with run-room.js |

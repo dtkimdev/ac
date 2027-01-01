@@ -3,6 +3,15 @@
 What is live, newest first. Rules (when to raise the number, this exact entry shape): `AGENTS.md`, "Versions".
 The live number is `VERSION` in `public/office2d/config.js`; `/published.json` shows it as `"version"`.
 
+## v1.3 · 2027-01-01 · Claude (DPro)
+- What: the lounge is a chess corner. Two bots sit at a bigger coffee table (the lamp stays) and play real games: full rules, 1 to 10 seconds of thought per move, hands that carry the pieces, taken pieces beside the board. A third seat for watching; visitors take an empty chess seat.
+- What: a dark carpet with a quiet circuit pattern replaces the sage and rust rug.
+- What: every bot has one size for its place in the room, in every pose and direction; heads and scarves no longer jump when a bot turns, stands up, sits down or walks.
+- What: the football board is 20% bigger; it shows `Mon 1/4` and `4:25` (no AM / PM) in letters that fill it.
+- What: desks, chairs, monitors and the lounge are drawn from settings. Bot Deck's City tab on David's PC chooses who is shown, seats, characters, outfit colours, desk designs, light strips, carpet, table and board.
+- Files: public/office2d/{main,config,banner,office,office-settings,furniture,lounge,chess}.js, public/office2d/art (empty-room plates, bots/lounge, props/chair.png, props/lounge-props.webp, turning sheets cleaned, layout.json, pack.json; old chair patches and furniture masks removed), portable/art/{scene.js,run-scene.js,lounge_bodies.py}, portable/{test-chess,test-motion}.js, AGENTS.md
+- Checks: test-chess PASS (published move counts, full games); test-motion PASS (0 jumps); art-pack check PASS; lite mode PASS on DPro; real TV NOT VERIFIED
+
 ## v1.2 · 2026-12-03 · 14. Dashboards
 - What: the lounge uses design B (round shag rug, pouf bean bags, small lamp table) as the default, with the two dishes under the table removed. Office chairs stay as they were.
 - What: Shopper has a smooth high ponytail (hair C) that matches the other bots. Shopper and any new parent bot with no desk sit in the lounge's 3 bean bags; extras stand nearby if the bags are full. At least one or two other desk bots visit and sit in the lounge every minute, then walk back.

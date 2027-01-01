@@ -45,20 +45,6 @@
             3840,
             2160
           ]
-        },
-        "nochair-dusk.webp": {
-          "label": "Empty-seat patches without chairs, dusk (cells: layout.json nochair)",
-          "size": [
-            2996,
-            288
-          ]
-        },
-        "nochair-night.webp": {
-          "label": "Empty-seat patches without chairs, night",
-          "size": [
-            2996,
-            288
-          ]
         }
       }
     },
@@ -87,48 +73,6 @@
           "size": [
             1296,
             224
-          ]
-        },
-        "boss-mask.png": {
-          "label": "Boss desk front: hides bots walking behind it",
-          "size": [
-            416,
-            378
-          ]
-        },
-        "desk-fr-mask.png": {
-          "label": "Front-right desk front",
-          "size": [
-            468,
-            379
-          ]
-        },
-        "table-mask.png": {
-          "label": "Lounge coffee table",
-          "size": [
-            184,
-            209
-          ]
-        },
-        "bag-r-mask.png": {
-          "label": "Red bean bag (left)",
-          "size": [
-            248,
-            191
-          ]
-        },
-        "bag-b-mask.png": {
-          "label": "Blue bean bag (Dash's seat)",
-          "size": [
-            200,
-            151
-          ]
-        },
-        "bag-m-mask.png": {
-          "label": "Mustard bean bag (right)",
-          "size": [
-            224,
-            169
           ]
         },
         "room-l-mask.png": {
@@ -432,6 +376,21 @@
       }
     },
     {
+      "path": "bots/lounge",
+      "label": "Sitting in the lounge",
+      "about": "The seated three-quarter pose without the office chair, in two layers per character (legs, upper body without the far arm), so a player can lean over the chess board and move one arm. The arm is drawn in code.",
+      "edit": "Made from turning/turn-bodies.webp by portable/art/lounge_bodies.py; run it again after changing that sheet, and put the colours it prints into layout.json \"look\".",
+      "files": {
+        "lounge-bodies.webp": {
+          "label": "Legs and upper body, one row per character",
+          "size": [
+            380,
+            4522
+          ]
+        }
+      }
+    },
+    {
       "path": "bots/dash",
       "label": "Dashboards and their things",
       "about": "Dashboards (bot14) sits at the 4th seat of the back-right desk and visits the blue bean bag. Redesigned 2026-11-12: silver hair, amber glasses, charcoal hoodie with mint lining; turning row 16 and walk-side cell 16 match.",
@@ -555,7 +514,7 @@
       "files": {
         "ac-music.mp3": {
           "label": "Lofi Trance Mix by Velvet Vinyl (background music)",
-          "title": "Lofi Trance Mix \u00b7 Velvet Vinyl"
+          "title": "Lofi Trance Mix · Velvet Vinyl"
         }
       }
     },
@@ -606,6 +565,20 @@
         },
         "plant-d-small-flip.png": {
           "label": "Plant layout D (?plants=d), small cartoon monstera, terracotta pot, right front cluster (round 12)"
+        },
+        "chair.png": {
+          "label": "Office chair, empty, seen from behind (the turning sheet's chair)",
+          "size": [
+            190,
+            266
+          ]
+        },
+        "lounge-props.webp": {
+          "label": "Lounge pieces: poufs (cream, orange, blue), table lamp, mug; upper row dusk, lower row night",
+          "size": [
+            1900,
+            600
+          ]
         }
       }
     }
@@ -642,8 +615,7 @@
       "label": "Seated bot (body, head, turning in the chair)",
       "code": [
         "main.js#drawSeated",
-        "main.js#drawBust",
-        "main.js#stepPose"
+                "main.js#stepPose"
       ],
       "tune": "config.js BEHAVIOR turnEvery"
     },
@@ -680,15 +652,6 @@
         "main.js#drawLoiter"
       ],
       "tune": "config.js LOITER"
-    },
-    {
-      "group": "Bots",
-      "label": "Dash on the bean bag",
-      "code": [
-        "main.js#drawOnBag",
-        "main.js#drawDash"
-      ],
-      "tune": "config.js BEHAVIOR byBot 14"
     },
     {
       "group": "Bots",
@@ -831,6 +794,27 @@
       "label": "Music button: player, gapless loop, track label",
       "code": "../audio.js#TRACK",
       "tune": "audio.js TRACK (volume, fade); the file and title: music/ in this pack"
+    },
+    {
+      "group": "Furniture",
+      "label": "Desks, monitor frames, keyboards, chair shadows",
+      "code": "furniture.js#paint",
+      "tune": "office.js DESKS (designs); furniture.js DESK (places)"
+    },
+    {
+      "group": "Lounge",
+      "label": "Carpet, chess table, poufs",
+      "code": "lounge.js#paint",
+      "tune": "office.js RUGS, TABLES, BOARDS, POUFS"
+    },
+    {
+      "group": "Lounge",
+      "label": "Chess game: pieces, moving arms, rules",
+      "code": [
+        "lounge.js#makeChess",
+        "chess.js#think"
+      ],
+      "tune": "office.js chess.think (seconds)"
     }
   ],
   "baked": [
@@ -838,16 +822,6 @@
       "label": "Floor (wood boards), walls, ceiling",
       "made": "portable/art/scene.js",
       "notes": "step 1: one clean floor"
-    },
-    {
-      "label": "Desks (black, four legs) and office chairs",
-      "made": "portable/art/scene.js",
-      "notes": "DESKS and PLAN: who sits where, desk sizes; step 5: each chair is the turning sheet's office chair from behind (src/chair.png)"
-    },
-    {
-      "label": "Monitor frames on the desks",
-      "made": "portable/art/scene.js",
-      "notes": "step 4: drawn round each screen quad (bezel, glass, neck, foot); the screens inside are drawn in code (screens.js)"
     },
     {
       "label": "Kitchen: fridge, stand, coffee machine, kettle, canisters, floor lamp",
@@ -863,11 +837,6 @@
       "label": "Skill bookcase (tall, under the clock) with the snack shelf and cabinet",
       "made": "portable/art/scene.js",
       "notes": "step 1b: src/gen/bookcase.jpg keyed and stretched by props_prep2.py (src/bookcase-*.png); the books on it are drawn in code (main.js drawBooks)"
-    },
-    {
-      "label": "Bean bags (red, blue, mustard), coffee table, rug, floor lamp",
-      "made": "portable/art/scene.js",
-      "notes": "step 5b: rug drawn; bags and table from src/bag-*.png, src/table-*.png; their masks (room/masks) are written by the same step"
     },
     {
       "label": "Boss desk",

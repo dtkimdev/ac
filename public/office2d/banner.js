@@ -1,5 +1,5 @@
 // The Bears board (David, 2026-11-20): the Chicago Bears' next game, written on the kitchen's menu board on the slanted left wall:
-// the opponent's logo (big, no name, no Bears logo), the date and the kickoff time (Bangkok time, the office's clock). Only
+// the opponent's logo (big, no name, no Bears logo), the date (Mon 1/4) and the kickoff time (4:25, Bangkok time, the office's clock). Only
 // what reads from across the room. In the off season: next season's week 1 game, or "WEEK 1 / 2027 · TBA" until the NFL releases the
 // schedule. The data is bears.json, written by bin/bears.js on every publish (so the ↻ button, a Grok refresh and every push bring a
 // fresh schedule); the page re-reads it every few minutes and after ↻. Four hours after a kickoff it moves on to the next game by itself.
@@ -10,7 +10,7 @@
 // canvas. Both happen again only when the text, a logo or the canvas size changes, so a frame costs one drawImage.
 // Hide it with config.js BANNER.show.
 const CHALK = 'rgba(240,236,224,.94)', ORANGE = '#f07a2e';
-const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'], MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const GAME_HOURS = 4; // a game stays "on" this long after kickoff, then the next one shows
 
 // time zones by hand (no Intl time-zone data needed, which some TV browsers lack): Bangkok is UTC+7 all year; Chicago is UTC-6, or -5
@@ -21,8 +21,8 @@ function chicagoOffset(ms) {
   return ms >= on && ms < off ? -5 : -6;
 }
 const at = (ms, h) => new Date(ms + h * 3600e3); // read it with the getUTC* methods
-const hm = d => { const h = d.getUTCHours(), m = d.getUTCMinutes(); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
-const dayDate = d => `${DAYS[d.getUTCDay()]} ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+const hm = d => { const h = d.getUTCHours(), m = d.getUTCMinutes(); return `${h % 12 || 12}:${String(m).padStart(2, '0')}`; }; // v1.3 (David): 4:25, no AM / PM
+const dayDate = d => `${DAYS[d.getUTCDay()]}\u2009${d.getUTCMonth() + 1}/${d.getUTCDate()}`; // Mon 1/4
 
 export function makeBanner(cfg, sans) {
   let B = null, wv = null; // B: the board's face, front-on px { x, y, w, h }; wv: the wall's perspective { vx, vy, ds }
@@ -64,8 +64,8 @@ export function makeBanner(cfg, sans) {
       return { tba: true, big: 'WEEK 1', mid: season + ' · TBA' };
     }
     const ko = Date.parse(g.date), base = { vs: g.home ? 'vs' : '@', opp: g.opp };
-    if (now >= ko) return { ...base, date: 'TODAY', time: 'GAME ON', on: true };
-    if (!g.timeValid) { const et = at(ko, chicagoOffset(ko) + 1); return { ...base, date: dayDate(et), time: 'TIME TBA' }; } // a US date: ESPN parks undecided games at midnight Eastern
+    if (now >= ko) return { ...base, date: 'Today', time: 'LIVE', on: true };
+    if (!g.timeValid) { const et = at(ko, chicagoOffset(ko) + 1); return { ...base, date: dayDate(et), time: 'TBA' }; } // a US date: ESPN parks undecided games at midnight Eastern
     const bkk = at(ko, 7);
     return { ...base, date: dayDate(bkk), time: hm(bkk) };
   }
@@ -88,7 +88,7 @@ export function makeBanner(cfg, sans) {
       say(T.mid, w / 2, h / 2 + 13, 11, '#fbf8f2', w - m * 2);
       return;
     }
-    const lg = h - 2 * m - 4, ly = (h - lg) / 2; // the opponent's logo: nearly the board's full height, same size as before
+    const lg = h - 2 * m - 4, ly = (h - lg) / 2; // the opponent's logo: nearly the board's full height (v1.3: the board, and everything on it, is 20% bigger)
     const lx = m; // no "vs" / "@": the logo sits at the left margin, and the date/time column gets the space
     const OL = logoOf(T.opp.logo);
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
@@ -97,11 +97,11 @@ export function makeBanner(cfg, sans) {
     const split = lx + lg + 2;
     g.fillStyle = 'rgba(240,236,224,.28)'; g.fillRect(split * F, (m + 4) * F, 0.6 * F, (h - 2 * m - 8) * F); // the chalk line
     const rx = split + 2, rw = w - m - rx, rc = rx + rw / 2;
-    // date and time 30% larger; stacked in the right column so they don't collide
-    const datePx = 13, timePx = 20.8, gap = 3.5;
-    const block = datePx + gap + timePx, y0 = (h - block) / 2;
-    say(T.date, rc, y0 + datePx, datePx, CHALK, rw);
-    say(T.time, rc, y0 + datePx + gap + timePx, timePx, T.on ? ORANGE : '#fbf8f2', rw);
+    // v1.3 (David): both lines as big as the board allows: each is stretched to the column's full width, the time takes most of the height
+    const fit = (s, x, top, wid, hgt, color) => { const px = 40; g.font = `800 ${px}px ${sans}`; const q = g.measureText(s), w0 = q.width, a0 = q.actualBoundingBoxAscent || px * 0.72, d0 = Math.max(0, q.actualBoundingBoxDescent || 0), sy = hgt / (a0 + d0), sx = Math.min(wid / w0, sy * 1.3);
+      g.save(); g.setTransform(F * sx, 0, 0, F * sy, (x + (wid - w0 * sx) / 2) * F, (top + a0 * sy) * F); g.fillStyle = color; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.shadowColor = 'rgba(240,236,224,.22)'; g.shadowBlur = 0.5 * F; g.fillText(s, 0, 0); g.restore(); };
+    const ih = h - 2 * m - 3, dh = ih * 0.33, gp = ih * 0.085;
+    fit(T.date, rx, m + 1.5, rw, dh, CHALK); fit(T.time, rx, m + 1.5 + dh + gp, rw, ih - dh - gp, T.on ? ORANGE : '#fbf8f2');
   }
   // lay the front-on writing onto the wall, at the screen's pixels: each strip (about 2 screen px wide) keeps its own scale towards the
   // vanishing point, like the board itself. v: { k, ox, oy } = canvas px per plate px and the plate's offset on the canvas
